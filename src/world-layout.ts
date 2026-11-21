@@ -61,18 +61,20 @@ const footprintByModel = new Map(modelSizes.flatMap(([radius, names]) => names.s
 const points = [6, 14, 28, 52, 90, 220];
 const accentWhite = 0xf3ebd7;
 const riverBlue = 0x3b8398;
+const fishColors = [0xf48955, 0x61bac2, 0xe2cda1];
+const toyColors = [0xe76343, 0x51a5bb, 0xe2a242, 0x7b63a0];
 const trafficByWorld: Record<Exclude<Landscape['id'], 'harbor'>, readonly string[]> = {
   alps:['walker','woman'], sahara:['walker','woman','carriage'], amazon:['walker','longboat','woman'],
   arctic:['walker','rover','breaker'], volcano:['walker','woman'],
   sail:['sail','galleon'], cargo:['cargo','walker','woman'], pirate:['longboat','galleon'],
-  reef:['fish'], venice:['walker','longboat','woman'], icebreaker:['cargo','breaker'],
+  reef:['fish','buoy'], venice:['walker','longboat','woman'], icebreaker:['cargo','breaker'],
   egypt:['woman','longboat','handcart','walker'], rome:['roman','handcart','roman-woman','carriage'],
   greece:['woman','handcart','walker','carriage'], castle:['walker','carriage','woman','handcart'],
   viking:['walker','longboat','handcart','woman'], bazaar:['walker','handcart','woman','carriage'],
   ants:['ant','beetle'], garden:['beetle','ant'], picnic:['ant','beetle'], bench:['beetle'],
   toys:['toy','train'], desk:['ant','beetle'],
   moon:['robot','rover','shuttle','drone'], mars:['robot','drone','shuttle','robot'],
-  ring:['robot','drone','shuttle'], neon:['walker','woman','drone','robot'],
+  ring:['robot','drone','shuttle'], neon:['walker','drone','robot','shuttle'],
   alien:['robot','drone','shuttle'], orbit:['robot','drone','shuttle'],
 };
 
@@ -188,7 +190,9 @@ export function planWorld(world: Landscape): WorldPlan {
     else scenery.push(feature);
   }
   const isRiver = world.layout === 'river';
-  const trails = world.id === 'egypt'
+  const trails = world.layout === 'tracks'
+    ? [[[-32,19],[0,21],[32,19]], ...layout.trails] as readonly (readonly Point[])[]
+    : world.id === 'egypt'
     ? [[[-94,34],[-41,19],[-16,8],[21,3],[87,9]], ...layout.trails.slice(1)] as readonly (readonly Point[])[]
     : layout.trails;
   if (world.id === 'cargo') {
@@ -204,23 +208,31 @@ export function planWorld(world: Landscape): WorldPlan {
   for (const [route, trail] of trails.entries()) {
     for (let i = 1; i < trail.length; i++) {
       if (['fleet','reef','channel'].includes(world.layout)) {
-        scenery.push(strip(0x387590, trail[i - 1], trail[i], layout.width, .05));
+        scenery.push({ ...strip(world.layout === 'reef' ? 0x718177 : 0x387590,
+          trail[i - 1], trail[i], layout.width, .05), surface:world.layout === 'reef' ? 'soil' : 'water' });
       } else {
         addSurface(strip(world.detail, trail[i - 1], trail[i], layout.width, .05),land);
       }
     }
     if (isRiver && route === 0) {
-      for (let i = 1; i < trail.length; i++) addSurface(strip(riverBlue, trail[i - 1], trail[i], layout.width * .6, .075),water);
+      for (let i = 1; i < trail.length; i++) addSurface({ ...strip(riverBlue, trail[i - 1], trail[i], layout.width * .6, .075), surface:'water' },water);
     }
     for (let i = 1; i < 14; i++) {
       const {x, z, dx, dz} = sample(trail, i / 14);
       if (layout.groundShape === 'islands') {
         const size = 7 + random() * 13;
         const island = piece(world.detail, x + dx * 2, .062, z + dz * 2, size, .05, size * .77, 'pole', random());
-        if (world.layout === 'reef') scenery.push(island);
+        if (world.layout === 'reef') scenery.push({ ...island, surface:'soil' });
         else addSurface(island,land);
       }
       const track = world.layout === 'tracks';
+      if (['quays', 'canals', 'forum', 'neon'].includes(world.layout)) {
+        const edge = layout.width / 2 - .25;
+        for (const side of [-1, 1]) {
+          scenery.push(piece(world.layout === 'neon' ? world.accent : 0xc0ac89,
+            x + dz * edge * side, .066, z - dx * edge * side, .17, .02, 3.2, 'box', Math.atan2(dx,dz)));
+        }
+      }
       if (track || world.group === 'Science-Fiction' || world.layout === 'fleet' || world.layout === 'forum' || (isRiver && route === 0)) {
         scenery.push(piece(world.accent, x, .071, z, track ? 5.8 : 1.75, .022, .27, 'box', Math.atan2(dx,dz)));
         if (track) for (const side of [-1, 1]) {
@@ -272,8 +284,10 @@ export function planWorld(world: Landscape): WorldPlan {
     }
     if (patrol) patrol = { ...patrol, x:patrol.x * mapScale, z:patrol.z * mapScale,
       rx:patrol.rx * mapScale, rz:patrol.rz * mapScale };
+    const variations = name === 'fish' ? fishColors : world.id === 'toys' ? toyColors : undefined;
+    const accent = variations ? variations[Math.abs(Math.round(x * 4 + z)) % variations.length] : world.accent;
     const object = { x, z, tier, radius, yaw, name, points:points[tier - 1], patrol, landmark,
-      pieces:model(name, world.accent, world.detail) };
+      pieces:model(name, accent, world.detail) };
     objects.push(object);
     occupied.add(object);
     return true;
@@ -317,6 +331,7 @@ export function planWorld(world: Landscape): WorldPlan {
     const isGarden = kind === 'green';
     const platform = piece(isGarden ? (world.id === 'reef' ? 0x40856f : 0x688a52) :
       kind === 'market' ? world.detail : 0x7c8079,x,.082,z,20,.04,18,'box',yaw);
+    if (isGarden) platform.surface = 'soil';
     if (waterMap && world.id !== 'reef') addSurface(platform,land);
     else scenery.push(platform);
     if (isGarden) greenPlots.push(platform);
@@ -388,10 +403,29 @@ export function planWorld(world: Landscape): WorldPlan {
   };
   for (const [i, [x,z]] of ([[4,4],[12,8],[17,17],[4,23],[-5,27],[-16,5],[18,-3],[-19,14]] as Point[]).entries()) addPatrol(x,z,i);
   for (const [i,[x,z]] of ([[1,19],[10,23],[-9,9],[15,0],[-16,26],[22,10]] as Point[]).entries()) addPatrol(x,z,i);
-  for (let i = 0; i < 42; i++) {
-    const angle = i * 2.39996;
-    const radius = 6 + (i % 7) * 2.5;
-    add(2 + Math.cos(angle) * radius, 11 + Math.sin(angle) * radius, i % 4 === 0 ? 2 : 1, angle);
+  const startModel = world.id === 'neon' ? 'awning' : world.id === 'reef' ? 'coral' : world.models[3];
+  for (const [x,z,yaw] of [[-10,23,.4],[11,4,-.2],[16,17,.72]]) {
+    if (waterActors.has(startModel) === onLand(x,z)) continue;
+    if (add(x,z,4,yaw,startModel)) break;
+  }
+  // Repeated spacing and a shared orientation make each supply group readable as a set.
+  const placeSupplies = (x: number, z: number, dx: number, dz: number, tier: number) => {
+    const onDryGround = onLand(x,z);
+    const items = alternatives(tier,x,z);
+    const label = items[Math.abs(Math.round(x + z)) % items.length];
+    const yaw = Math.atan2(dx,dz);
+    let count = 0;
+    for (const [along, across] of [[0,0],[-1.35,0],[1.35,0],[-.68,1.24],[.68,1.24]]) {
+      const px = x + dx * along + dz * across, pz = z + dz * along - dx * across;
+      if (onLand(px,pz) === onDryGround && add(px,pz,tier,yaw,label)) count++;
+    }
+    if (count > 2) {
+      scenery.push({ ...piece(onDryGround ? world.detail : world.ground,x,.021,z,3.1,.012,3.9,
+        onDryGround && world.group !== 'Miniatur' ? 'box' : 'pole',yaw), surface:onDryGround ? undefined : 'soil' });
+    }
+  };
+  for (const [index,[x,z]] of ([[3.4,8.2],[8.5,15.8],[-7,7],[-6,19],[2.3,24],[-10,14],[12,5],[-11,3]] as Point[]).entries()) {
+    placeSupplies(x,z,index % 2 ? 1 : 0,index % 2 ? 0 : 1,index % 3 === 0 ? 2 : 1);
   }
   for (const trail of trails) {
     for (let i = 0; i < 21; i++) {
@@ -414,13 +448,10 @@ export function planWorld(world: Landscape): WorldPlan {
       }
       if (i % 3 === 0) add(x - dz * offset, z + dx * offset, 1, random() * 6.28);
       if (i % 2 === 1) addPatrol(x - dz * 3, z + dx * 3, i + Math.floor(i / 3));
-      for (let j = 0; j < 2; j++) {
-        const gap = layout.width * .5 + 4 + j * 3;
-        const side = j === 0 ? 1 : -1;
-        const ox = x + dz * gap * side + dx * (3 + j);
-        const oz = z - dx * gap * side + dz * (3 + j);
-        add(ox, oz, i % 4 === 0 ? 2 : 1, i * .65);
-        if (i % 2 === 0) scenery.push(piece(world.detail, ox, .026, oz, 3.9, .024, 2.8, 'pole', i * .65));
+      if (i % 2 === 0) {
+        const verge = layout.width * .5 + 4.5;
+        placeSupplies(x + dz * verge * side + dx * 3, z - dx * verge * side + dz * 3,
+          dx, dz, i % 4 === 0 ? 2 : 1);
       }
     }
   }
@@ -445,6 +476,7 @@ export function planWorld(world: Landscape): WorldPlan {
     isLand: (x,z) => onLand(x / mapScale,z / mapScale),
   };
 }
+
 
 
 

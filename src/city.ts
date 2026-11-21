@@ -3,6 +3,7 @@ import { Grid, maximumRadius } from './rules.ts';
 import { harbor, type Landscape } from './landscapes.ts';
 import { mapScale, planWorld, type Patrol } from './world-layout.ts';
 import { model, type Piece } from './world-models.ts';
+import { landscapeSurface, surfaceMaterial } from './surfaces.ts';
 
 export const block = 30;
 const sectorSize = block * mapScale;
@@ -29,6 +30,8 @@ type Part = {
   shape: Shape; color: number; local: T.Matrix4;
   mesh?: T.InstancedMesh; slot?: number;
   motion?: Piece['motion'];
+  masonry?: boolean;
+  surface?: Piece['surface'];
 };
 type Traffic = { axis: 'x' | 'z'; center: number; span: number; speed: number };
 export type Prop = {
@@ -42,13 +45,12 @@ const crushedPart = new T.Matrix4();
 const compression = new T.Matrix4();
 const structures = new Set(['awning','tower','keep','cabin','longhouse','stilt','palazzo','temple','arena',
   'arch','pyramid','station','module','neon','dome','airlock','caravan','crane','wall','massif']);
-const asphalt = 0x455667;
-const cement = 0xc8b6a0;
-const grass = 0x76a76d;
+const cement = 0x989187;
+const grass = 0x526c40;
 const dark = 0x283949;
-const glass = 0x9dd6d8;
+const glass = 0x729eae;
 const warm = 0xffd675;
-const palette = [0xec856e, 0x60a8ab, 0xe9b95e, 0xdfcfb3, 0x797bb0, 0x5593be];
+const palette = [0x8e4634, 0x526c70, 0xc88b4e, 0xbab4a1, 0x65434a, 0x476783];
 
 function part(color: number, x: number, y: number, z: number, w: number, h: number, d: number, shape: Shape = 'box', angle = 0) {
   pivot.position.set(x, y, z);
@@ -63,7 +65,7 @@ function toPart(p: Piece): Part {
   pivot.rotation.set(p.pitch, p.yaw, p.roll);
   pivot.scale.set(p.w, p.h, p.d);
   pivot.updateMatrix();
-  return { color: p.color, shape: p.shape, local: pivot.matrix.clone(), motion:p.motion };
+  return { color: p.color, shape: p.shape, local: pivot.matrix.clone(), motion:p.motion, surface:p.surface };
 }
 
 function sizedParts(pieces: Piece[], footprint: number) {
@@ -121,9 +123,12 @@ export function pose(prop: Prop, x = prop.x, y = prop.y, z = prop.z, pitch = 0, 
 function building(w: number, h: number, d: number, color: number, tower: boolean) {
   const parts: Part[] = [
     part(0xa99588, 0, .18, 0, w + .3, .36, d + .3),
-    part(color, 0, h / 2, 0, w, h, d),
+    { ...part(color, 0, h / 2, 0, w, h, d), masonry:true },
     part(dark, 0, h + .12, 0, w + .15, .24, d + .15),
-    part(0x798e94, w * .15, h + .5, 0, w * .25, .85, d * .35),
+    part(0x717b7e, w * .15, h + .5, 0, w * .25, .85, d * .35),
+    part(0x3e494f, -w * .27, h + .37, -d * .24, w * .22, .27, d * .30),
+    ...[-1, 1].map(side => part(0x5d5953, side * w * .49, h + .27, 0, .18, .25, d)),
+    ...[-1, 1].map(side => part(0x5d5953, 0, h + .27, side * d * .49, w, .25, .18)),
     part(dark, 0, .75, d / 2 + .02, .9, 1.5, .08),
     part(0xe0b67c, 0, 1.65, d / 2 + .2, 1.65, .14, .55),
     part(glass, w * .27, .76, d / 2 + .04, w * .23, .9, .07),
@@ -133,7 +138,7 @@ function building(w: number, h: number, d: number, color: number, tower: boolean
   const floors = Math.max(1, Math.floor((h - 1.5) / 1.55));
   for (let i = 0; i < floors; i++) {
     const y = 1.85 + i * 1.55;
-    const tint = i % 3 === 1 ? 0x75b8c6 : glass;
+    const tint = i % 3 === 1 ? 0xb59663 : glass;
     for (const side of [-1, 1]) {
       parts.push(part(tint, 0, y, side * (d / 2 + .02), w * .74, .53, .06));
       parts.push(part(tint, side * (w / 2 + .02), y, 0, .06, .53, d * .72));
@@ -151,10 +156,17 @@ function building(w: number, h: number, d: number, color: number, tower: boolean
 
 function tree(large: boolean) {
   const size = large ? 1.57 : .82;
+  const shades = [0x3e5e32, 0x587339, 0x637840, 0x425a35];
   return [
-    part(0x82644c, 0, size * 1.02, 0, .33, size * 2.04, .33, 'pole'),
-    part(large ? 0x318a71 : 0x4b9e67, 0, size * 2.0, 0, size, size * 1.26, size, 'crown'),
-    part(0x8cba62, -.23, size * 2.58, .06, size * .67, size * .86, size * .71, 'crown'),
+    part(0x6c5742, 0, size * .99, 0, .27, size * 1.98, .25, 'pole'),
+    ...[-1, 1].map(side => part(0x745b41, side * size * .13, size * 1.59, 0,
+      size * .08, size * .9, size * .08, 'pole', side * .34)),
+    ...shades.map((shade, i) => {
+      const angle = i * Math.PI / 2 + .35;
+      return part(shade, Math.cos(angle) * size * .35, size * (1.98 + .12 * (i % 2)),
+        Math.sin(angle) * size * .36, size * 1.16, size * 1.05, size * 1.15, 'sphere');
+    }),
+    part(0x758447, -.15 * size, size * 2.43, .06, size, size * .81, size * .9, 'sphere'),
   ];
 }
 function bench() {
@@ -167,16 +179,30 @@ function bench() {
 function car(truck: boolean, color: number) {
   const length = truck ? 6 : 3.75;
   const width = truck ? 2.13 : 1.52;
+  const body = truck ? 0xa99279 : color;
   const parts = [
-    part(color, 0, .52, 0, length, .64, width),
-    part(dark, .34, .99, 0, 1.42, .6, width * .85),
-    part(color, .31, 1.32, 0, 1.02, .14, width * .84),
+    part(body, 0, .49, 0, length, .58, width),
+    part(0x30353b, .2, .96, 0, truck ? 1.63 : 1.74, .54, width * .82, 'ship'),
+    part(body, .06, 1.24, 0, truck ? 1.24 : 1.15, .17, width * .78, 'ship'),
+    part(0x7296a4, .92, 1.05, 0, .14, .28, width * .72, 'box'),
+    part(0x31383e, length / 2 + .02, .39, 0, .1, .16, width * .89),
+    part(0xa5abb0, -length / 2 - .03, .39, 0, .11, .15, width * .88),
   ];
-  if (truck) parts.push(part(0xe6e2c7, -1.07, 1.43, 0, 3.46, 1.64, width));
+  if (truck) {
+    parts.push(part(0xb6ad98, -1.07, 1.43, 0, 3.46, 1.64, width));
+    parts.push(part(0x746f60, -2.83, 1.45, 0, .07, 1.35, .08));
+  } else if (color === 0xd6a238) {
+    parts.push(part(0xf8d179, 0, 1.4, 0, .32, .19, .48));
+  }
   for (const z of [-1, 1]) {
-    for (const x of [-length * .32, length * .32]) parts.push(part(dark, x, .3, z * width / 2, .59, .59, .22, 'wheel'));
-    parts.push(part(warm, length / 2, .63, z * width * .33, .09, .19, .24));
-    parts.push(part(0xf07868, -length / 2, .63, z * width * .33, .09, .15, .22));
+    for (const x of [-length * .32, length * .32]) {
+      parts.push(part(dark, x, .3, z * width / 2, .59, .59, .22, 'wheel'));
+      parts.push(part(0x9aa1a3, x, .3, z * (width / 2 + .12), .27, .27, .038, 'wheel'));
+    }
+    parts.push(part(0x7693a1, .33, 1.02, z * width * .42, .85, .23, .045));
+    parts.push(part(0x31383e, .41, .68, z * width * .51, .23, .05, .06));
+    parts.push(part(0xffdfa0, length / 2, .63, z * width * .33, .09, .19, .24));
+    parts.push(part(0xc64434, -length / 2, .63, z * width * .33, .09, .15, .22));
   }
   return parts;
 }
@@ -186,8 +212,14 @@ export class City {
   readonly grid = new Grid<Prop>();
   readonly objects: Prop[] = [];
   readonly traffic: Prop[] = [];
-  private readonly material = new T.MeshLambertMaterial();
-  private readonly ground: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>;
+  private readonly material = surfaceMaterial('object');
+  private readonly masonry = surfaceMaterial('facade');
+  private readonly pavingMaterial = surfaceMaterial('stone');
+  private readonly softGround = surfaceMaterial('soil');
+  private readonly surfaceTime = { value: 0 };
+  private readonly ground: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
+  private readonly waterMaterial = surfaceMaterial('water', 0xffffff, this.surfaceTime);
+  private basin?: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
 
   private readonly start = new Map<Prop, [number, number, number]>();
   private travel = 0;
@@ -198,20 +230,8 @@ export class City {
   private readonly fragmentMeshes: T.InstancedMesh[] = [];
 
   constructor(shadows: boolean, landscape: Landscape = harbor) {
-    const ground = this.ground = new T.Mesh(new T.PlaneGeometry(270, 270), new T.MeshLambertMaterial({
-      color: landscape.id === harbor.id ? asphalt : landscape.ground,
-    }));
-    ground.material.onBeforeCompile = shader => {
-      shader.vertexShader = 'varying vec2 surface;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\nsurface = position.xy;');
-      shader.fragmentShader = 'varying vec2 surface;\n' + shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        vec2 grainCell = floor(surface * 10.0);
-        float grain = fract(sin(dot(grainCell, vec2(12.9898, 78.233))) * 43758.5453);
-        float shade = sin(surface.x * .24 + sin(surface.y * .31)) * .025;
-        diffuseColor.rgb *= .98 + grain * .04 + shade;`);
-    };
+    const ground = this.ground = new T.Mesh(new T.PlaneGeometry(270, 270),
+      surfaceMaterial(landscapeSurface(landscape), landscape.ground, this.surfaceTime));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = shadows;
     this.root.add(ground);
@@ -220,6 +240,12 @@ export class City {
       this.reset();
       return;
     }
+    const basin = this.basin = new T.Mesh(new T.PlaneGeometry(220, 50),
+      surfaceMaterial('water', 0x254d56, this.surfaceTime));
+    basin.rotation.x = -Math.PI / 2;
+    basin.position.set(0, .012, -extent - 25);
+    basin.receiveShadow = shadows;
+    this.root.add(basin);
     let seed = 1337;
     const random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -248,8 +274,30 @@ export class City {
         };
         const park = (ix + iz * 2) % 4 === 0;
         const paving = [part(cement, 0, .08, 0, 21.2, .16, 21.2)];
+        for (const side of [-1, 1]) paving.push(
+          part(0xa39886, side * 10.47, .17, 0, .27, .065, 21.1),
+          part(0xa39886, 0, .172, side * 10.47, 21.1, .067, .27));
+        if ((ix + iz) % 2 === 0) {
+          paving.push(part(0x555451, -8.7, .014, 17.6, .74, .017, .57));
+          for (const gap of [-.24, -.12, 0, .12, .24]) {
+            paving.push(part(0x34383a, -8.7 + gap, .024, 17.6, .045, .009, .44));
+          }
+        }
         if (park) {
-          paving.push(part(grass, 0, .165, 0, 17.8, .05, 17.8), part(0xe4cdb1, 0, .194, 0, 2.35, .02, 18.1), part(0xe4cdb1, 0, .194, 0, 18.1, .02, 2.35));
+          paving.push(part(grass, 0, .165, 0, 17.8, .05, 17.8),
+            part(0xb7a694, 0, .194, 0, 2.35, .02, 18.1), part(0xb7a694, 0, .195, 0, 18.1, .02, 2.35),
+            part(0xaaa497, 0, .28, 0, 3.2, .19, 3.2, 'pole'),
+            part(0x406e77, 0, .385, 0, 2.71, .06, 2.71, 'pole'),
+            part(0x7ea3a4, 0, .421, 0, 2.17, .027, 2.17, 'ring'),
+            part(0x8b9086, 0, .56, 0, .5, .43, .5, 'pole'),
+            part(0xbbc8c0, 0, .81, 0, .57, .14, .57, 'pole'));
+          for (const x of [-5.9, 5.9]) for (const z of [-3.4, 3.4]) {
+            paving.push(part(0x765841, x, .211, z, 2.9, .055, 1.15));
+            for (const offset of [-.85, -.28, .28, .85]) {
+              paving.push(part(0x4a6137, x + offset, .36, z, .65, .4, .6, 'sphere'));
+              paving.push(part(offset < 0 ? 0xa64c3d : 0xd6aa5e, x + offset, .57, z, .13, .12, .15, 'sphere'));
+            }
+          }
         }
         for (let s = -1; s <= 1; s++) {
           paving.push(part(0xd4aa64, s * 7.6, .014, 15, 2.6, .018, .12), part(0xd4aa64, 15, .014, s * 7.6, .12, .018, 2.6));
@@ -315,12 +363,18 @@ export class City {
         }
         add(-4.7, 9.25, 2, .95, 16, [part(0x40877e, 0, .56, 0, 1.58, .93, .87), part(dark, 0, 1.05, 0, 1.68, .16, .95)]);
         for (let i = 0; i < 7; i++) {
-          add(-8 + i * 2.65, 10 + random() * 2, 1, .31, 5, [part(color(), 0, .2, 0, .43, .4, .43)], random() * 6);
-          add(-8 + i * 2.65, -10.1, 1, .32, 5, [
-            part(0xb27a4c, 0, .19, 0, .49, .36, .39),
-            part(0xffd992, 0, .38, 0, .19, .04, .4),
-          ]);
+          const bay = i < 4 ? -7.8 : 5.7;
+          const offset = (i < 4 ? i : i - 4) * 1.28;
+          const paint = color();
+          random();
+          random();
+          add(bay + offset, 9.8 + (i % 2) * .88, 1, .31, 5,
+            sizedParts(model(park ? 'jar' : 'crate', paint, cement), .31));
+          add(-8 + i * 2.65, -10.1, 1, .32, 5,
+            sizedParts(model(i % 3 === 0 ? 'sack' : 'crate', paint, cement), .32));
         }
+        const edge = (ix + iz) % 2 === 0 ? -1 : 1;
+        add(6.9, -11.8, 3, 2.1, 35, car(false, edge < 0 ? 0x874438 : 0x3c6f77));
         for (const side of [-1, 1]) {
           for (let i = 0; i < 3; i++) {
             add(side * 9.85, -5.1 + i * 3.65, 1, .31, 4, [
@@ -333,14 +387,20 @@ export class City {
         if (ix === 0 && iz === 0) {
           for (let i = 1; i <= 8; i++) {
             add(-i * 1.55, 11.25 + i * .815, 1, .34, 6, [
-              part(0xffbf58, 0, .31, 0, .32, .62, .32, 'pole'),
-              part(0xf9edd1, 0, .39, 0, .33, .11, .33, 'pole'),
+              part(0x373835, 0, .035, 0, .47, .07, .47),
+              part(0xf27b35, 0, .33, 0, .35, .61, .35, 'cone'),
+              part(0xf9edd1, 0, .32, 0, .21, .065, .21, 'pole'),
             ]);
           }
         }
         const truck = (ix - iz * 2) % 4 === 0;
         if (iz !== 3) add(-7, 13.3, truck ? 4 : 3, truck ? 3.25 : 2.1, truck ? 58 : 35, car(truck, color()), 0, { axis:'x', center:cx, span:14.5, speed:1.1 + random() });
         if (ix !== 3) add(16.6, 6, 3, 2.1, 35, car(false, color()), Math.PI / 2, { axis:'z', center:cz, span:14.5, speed:-1.3 - random() });
+        if (ix === 0 && iz === 0) {
+          add(4.3, 13.45, 3, 2.1, 35, car(false, 0xd6a238), 0,
+            { axis:'x', center:cx, span:14.5, speed:2.1 });
+        }
+        if (iz === -3) paving.push(part(0x8b8072, 0, .42, -14.65, 30, .85, .85));
         this.batch(lot, shadows);
       }
     }
@@ -349,12 +409,15 @@ export class City {
 
   private buildLandscape(landscape: Landscape, shadows: boolean) {
     const { scenery, objects } = planWorld(landscape);
-    this.batch([{ x:0, z:0, y:0, angle:0, tier:0, footprint:0, points:0, parts:scenery.map(toPart) }], false);
+    this.batch([{ x:0, z:0, y:0, angle:0, tier:0, footprint:0, points:0, parts:scenery.map(toPart) }], false, shadows);
     const chunks = new Map<string, Prop[]>();
     for (const object of objects) {
       const { x, z, tier, points, radius, yaw, pieces, patrol } = object;
       const prop = { x, z, tier, points, footprint:radius, angle:yaw, y:.083, parts:sizedParts(pieces, radius), patrol,
         building:structures.has(object.name) };
+      if (prop.building) for (const p of prop.parts) {
+        if (p.shape === 'box' && p.local.elements[13] > 1) p.masonry = true;
+      }
       const key = `${Math.floor((x + extent) / sectorSize)},${Math.floor((z + extent) / sectorSize)}`;
       const chunk = chunks.get(key) ?? [];
       chunk.push(prop);
@@ -367,13 +430,20 @@ export class City {
     for (const chunk of chunks.values()) this.batch(chunk, shadows);
   }
 
-  private batch(lot: Prop[], shadows: boolean) {
-    for (const shape of Object.keys(shapes) as Shape[]) {
-      const entries = lot.flatMap(prop => prop.parts.filter(p => p.shape === shape));
-      if (!entries.length) continue;
-      const mesh = new T.InstancedMesh(shapes[shape], this.material, entries.length);
+  private batch(lot: Prop[], shadows: boolean, receive = shadows) {
+    const batches = new Map<string, { shape: Shape; material: T.MeshStandardMaterial; parts: Part[] }>();
+    for (const prop of lot) for (const p of prop.parts) {
+      const material = p.masonry ? this.masonry : prop.tier ? this.material :
+        p.surface === 'water' ? this.waterMaterial : p.surface === 'soil' || p.color === grass ? this.softGround : this.pavingMaterial;
+      const key = `${p.shape}:${material.uuid}`;
+      const batch = batches.get(key);
+      if (batch) batch.parts.push(p);
+      else batches.set(key, { shape:p.shape, material, parts:[p] });
+    }
+    for (const { shape, material, parts: entries } of batches.values()) {
+      const mesh = new T.InstancedMesh(shapes[shape], material, entries.length);
       mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
+      mesh.receiveShadow = receive;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       const tint = new T.Color();
       entries.forEach((p, i) => {
@@ -381,12 +451,9 @@ export class City {
         p.slot = i;
         mesh.setColorAt(i, tint.setHex(p.color));
       });
-      for (const prop of lot) {
-        if (prop.parts.every(p => p.mesh)) pose(prop);
-      }
       this.root.add(mesh);
-
     }
+    for (const prop of lot) pose(prop);
     // Moving cars and drawn-in objects can reach beyond their initial lot bounds.
     for (const mesh of new Set(lot.flatMap(prop => prop.parts.map(p => p.mesh!)))) {
       mesh.computeBoundingSphere();
@@ -404,7 +471,7 @@ export class City {
       mesh.dispose();
     }
     this.fragmentMeshes.length = 0;
-    this.travel = 0;
+    this.travel = this.surfaceTime.value = 0;
     for (const prop of this.objects) {
       this.grid.remove(prop);
       [prop.x, prop.z, prop.angle] = this.start.get(prop)!;
@@ -460,11 +527,18 @@ export class City {
     }
     this.root.clear();
     this.material.dispose();
+    this.masonry.dispose();
+    this.pavingMaterial.dispose();
+    this.softGround.dispose();
+    this.waterMaterial.dispose();
+    this.basin?.material.dispose();
+    this.basin?.geometry.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
   }
   drive(dt: number, unavailable: ReadonlySet<Prop>) {
     this.travel += dt;
+    this.surfaceTime.value = this.travel;
     for (const prop of this.animatedScenery) {
       if (!unavailable.has(prop)) pose(prop, prop.x, prop.y, prop.z, 0, 0, 1, this.travel);
     }
@@ -489,6 +563,7 @@ export class City {
     }
   }
 }
+
 
 
 

@@ -1,5 +1,6 @@
 export type Shape = 'box' | 'pole' | 'crown' | 'wheel' | 'cone' | 'pyramid' | 'gem' | 'ring' | 'sphere' | 'hull' | 'ship';
 export type Piece = {
+  surface?: 'soil' | 'water';
   shape: Shape; color: number; x: number; y: number; z: number;
   w: number; h: number; d: number; yaw: number; pitch: number; roll: number;
   motion?: { kind: 'swing' | 'spin'; phase: number };
@@ -13,7 +14,7 @@ const bark = 0x75513d;
 const metal = 0x3f4a58;
 const ivory = 0xf4e3c1;
 const foliage = 0x437d4d;
-const glass = 0x82c1df;
+const glass = 0x7298ae;
 const white = 0xf3f1e3;
 function animated(part: Piece, kind: 'swing' | 'spin', phase = 0): Piece {
   return { ...part, motion: { kind, phase } };
@@ -167,8 +168,21 @@ export function model(name: string, a: number, b: number): Piece[] {
     }
     case 'stone': return [form('crown', 1.05, .74, .81, b), p(a, .26, .31, .16, .28, .22, .26, 'crown')];
     case 'seed': return [p(a, 0, .26, 0, .48, .3, .85, 'sphere'), p(ivory, 0, .42, 0, .045, .04, .58)];
-    case 'crate': return [form('box', 1.3, .83, .92), p(bark, 0, .45, 0, 1.34, .13, .97), p(ivory, 0, .86, 0, .62, .06, .62)];
-    case 'barrel': return [form('pole', .9, 1, .9, bark), ...[.2, .78].map(y => p(metal, 0, y, 0, .95, .09, .95, 'pole')), p(a, 0, 1.01, 0, .82, .05, .82, 'pole')];
+    case 'crate': return [
+      form('box', 1.3, .68, .94, 0xa47648),
+      ...[-1, 1].flatMap(side => [
+        p(bark, side * .53, .38, 0, .16, .76, .98),
+        p(bark, 0, .37, side * .48, 1.05, .12, .045, 'box', 0, 0, side * .54),
+        p(0xc79d69, 0, .69, side * .27, 1.28, .067, .14),
+      ]),
+      p(ivory, -.15, .38, .483, .28, .15, .028),
+    ];
+    case 'barrel': return [
+      form('pole', .9, 1, .9, bark),
+      ...[.15, .82].map(y => p(metal, 0, y, 0, .94, .105, .94, 'pole')),
+      p(0xa97847, 0, 1.01, 0, .82, .05, .82, 'pole'),
+      p(a, .18, 1.045, 0, .17, .04, .17, 'pole'),
+    ];
     case 'jar': return [form('sphere', .85, .95, .85), p(b, 0, .96, 0, .44, .25, .44, 'pole'), p(metal, 0, 1.09, 0, .22, .025, .22, 'pole')];
     case 'chest': case 'toolbox': return [form('box', 1.55, .6, .83, name === 'chest' ? bark : a),
       p(a, 0, .62, 0, 1.54, .28, .83, 'sphere'), p(ivory, 0, .52, .43, .18, .2, .06)];
@@ -423,4 +437,5 @@ export function model(name: string, a: number, b: number): Piece[] {
     default: throw new Error(`Unknown landscape model: ${name}`);
   }
 }
+
 

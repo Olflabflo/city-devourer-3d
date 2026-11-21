@@ -30,6 +30,8 @@ type State = 'menu' | 'active' | 'paused' | 'over';
 type Falling = { prop: Prop; x: number; z: number; age: number; duration: number };
 
 function init(view: View) {
+  document.querySelector<HTMLLabelElement>('label[for="landscape"]')!.textContent =
+    `LANDSCHAFT · ${landscapes.length} KARTEN`;
   for (const group of new Set(landscapes.map(world => world.group))) {
     const options = document.createElement('optgroup');
     options.label = group;
@@ -39,6 +41,7 @@ function init(view: View) {
     landscape.append(options);
   }
   let map = harbor;
+  view.setWorld(map);
   let city = new City(view.shadows, map);
   view.scene.add(city.root);
   const input = new Input(pad, togglePause);
@@ -243,7 +246,7 @@ function init(view: View) {
     city = next;
     map = selected;
     view.scene.add(city.root);
-    view.setSky(map.sky);
+    view.setWorld(map);
     view.reset();
     setState('menu');
   };
@@ -313,6 +316,7 @@ try {
   id('landscape-picker').hidden = true;
   play.hidden = true;
 }
+
 
 
 

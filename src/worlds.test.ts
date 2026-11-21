@@ -8,6 +8,13 @@ import { InstancedMesh, Matrix4, Scene } from 'three';
 import { landActors, planWorld, spawn, waterActors } from './world-layout.ts';
 import { landscapeById } from './landscapes.ts';
 
+test('the menu catalog selects exactly 21 distinct worlds', () => {
+  assert.equal(landscapes.length, 21);
+  assert.equal(new Set(landscapes.map(world => world.id)).size, 21);
+  assert.equal(landscapes[0], harbor);
+  assert.equal(new Set(landscapes.map(world => world.group)).size, 5);
+});
+
 test('Pirate Bay contains sailing ships and period cargo throughout the generated map', () => {
   const { objects } = planWorld(landscapeById('pirate'));
   const modern = objects.filter(prop => ['cargo','breaker','crane','bollard','supply','rover'].includes(prop.name));
@@ -101,7 +108,7 @@ test('the landscapes generate distinct layouts with attainable growth chains', (
 });
 
 test('every world has its own district profile and a planted area', () => {
-  assert.equal(new Set(Object.values(districts).map(JSON.stringify)).size, landscapes.length);
+  assert.equal(new Set(landscapes.map(world => JSON.stringify(districts[world.id]))).size, landscapes.length);
   for (const world of landscapes.filter(map => map !== harbor)) {
     const plan = planWorld(world);
     const plot = plan.greenPlots[0];
@@ -232,6 +239,7 @@ test('a collapsing building lowers its upper parts and a restart restores them',
     city.dispose();
   }
 });
+
 
 
 

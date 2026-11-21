@@ -92,3 +92,8 @@ Befehle: gezielt `node --test --test-name-pattern ... src/worlds.test.ts` bzw. `
 
 
 
+
+
+## WP-13 · 21 Welten mit steiler Kamera und realistischeren Materialien
+
+Der Nutzer beauftragte die Umsetzung nach dem Hafen-Mockup. Die Weltwahl enthält 21 Karten. Die Darstellung verwendet eine steilere Kamera, eigene Oberflächen für die Karten und klarere Sammelgruppen. Die vorhandene Dichte, der Menü-Rückweg, thematischer Verkehr und das Endspiel sind Teil des Standes. 21 automatisierte Tests, Build und Browserstart aller 21 Karten sind lokal geprüft. In vier Referenzkarten wurde zusätzlich die emulierte Touch-Ansicht getestet. [Umsetzung und Prüfnachweise](sdd/wp-13-preview-grafik-und-kartenauswahl/04-umsetzung.md) · [Netlify Deploy Preview von PR #1](https://deploy-preview-1--city-devourer-3d.netlify.app/).

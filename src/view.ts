@@ -1,42 +1,37 @@
 import * as T from 'three';
+import type { Landscape } from './landscapes.ts';
 
 const holeShader = new T.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  uniforms: { time: { value: 0 }, boost: { value: 0 } },
+  uniforms: { time: { value: 0 }, boost: { value: 0 }, rimColor: { value: new T.Color(0xd9bd65) } },
   vertexShader: `varying vec2 at;
     void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec2 at; uniform float time; uniform float boost;
+  fragmentShader: `varying vec2 at; uniform float time; uniform float boost; uniform vec3 rimColor;
     void main() {
       float r = length(at);
+      float edge = 1.0 - smoothstep(.984, 1.017, r);
+      float rim = exp(-pow((r - 1.002) * 63.0, 2.0));
+      float reflection = exp(-max(0.0, r - 1.02) * 14.0) * (1.0 - smoothstep(1.09, 1.32, r));
       float angle = atan(at.y, at.x);
-      float disk = smoothstep(.96, 1.025, r) * (1.0 - smoothstep(1.08, 1.48, r));
-      float flow = .52 + .22 * sin(6.0 * angle + r * 63.0 - time * 3.8)
-                       + .18 * sin(11.0 * angle - r * 39.0 - time * 5.5);
-      float lens = exp(-pow((r - 1.012) * 79.0, 2.0));
-      float halo = exp(-max(0.0, r - 1.02) * 8.5) * (1.0 - smoothstep(1.33, 1.65, r));
-      float spiralPhase = 5.0 * angle + 12.0 * log(max(r, .8)) + time * 3.2;
-      float streaks = pow(.5 + .5 * cos(spiralPhase), 12.0);
-      streaks *= smoothstep(1.03, 1.18, r) * (1.0 - smoothstep(1.43, 2.35, r));
-      streaks *= .19 + .18 * sin(r * 13.0 + time * 5.0 + angle * 3.0);
-      float hotSide = .68 + .32 * cos(angle - 1.0);
-      vec3 fire = mix(vec3(.49,.31,.66), vec3(1.0,.70,.42), clamp(flow * hotSide + boost * .2, 0.0, 1.0));
-      vec3 glow = mix(vec3(.41,.26,.58), fire, clamp(disk * 1.5 + lens, 0.0, 1.0));
-      float opacity = max(1.0 - smoothstep(.99, 1.012, r), disk * (.55 + .38 * flow));
-      opacity = max(opacity, max(lens, max(halo * .33, streaks)));
-      vec3 col = mix(vec3(.004,.002,.013), glow, smoothstep(.973, 1.015, r));
-      gl_FragColor = vec4(col,opacity);
+      float light = .68 + .24 * cos(angle - .7) + .08 * sin(time * 2.0 + angle * 4.0);
+      vec3 color = mix(vec3(.002,.003,.005), rimColor * (light + boost * .2),
+        max(rim, smoothstep(1.,1.075,r) * .72));
+      gl_FragColor = vec4(color, max(edge, max(rim, reflection * (.20 + boost * .18))));
+      #include <colorspace_fragment>
     }`,
 });
 
 export class View {
   readonly scene = new T.Scene();
-  readonly camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, .5, 380);
+  readonly camera = new T.PerspectiveCamera(36, innerWidth / innerHeight, .5, 380);
   readonly renderer: T.WebGLRenderer;
   readonly hole = new T.Mesh(new T.CircleGeometry(2.35, 96), holeShader);
   readonly shadows = !matchMedia('(any-pointer: coarse)').matches;
   private readonly focus = new T.Vector3();
-  private readonly offset = new T.Vector3(.41, .93, .78);
+  private readonly offset = new T.Vector3(.30, 1.49, .572);
+  private readonly daylight = new T.HemisphereLight(0xe1ecf6, 0x777d87, 1.5);
+  private readonly sunOffset = new T.Vector3(-35, 70, 39);
   private zoom = 28;
   private ratio = Math.min(devicePixelRatio, this.shadows ? 1.7 : 1.3);
   private sampleTime = 0;
@@ -49,26 +44,27 @@ export class View {
   constructor(container: HTMLElement) {
     this.renderer = new T.WebGLRenderer({ antialias: this.shadows, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = T.SRGBColorSpace;
+    this.renderer.toneMapping = T.NeutralToneMapping;
     this.renderer.shadowMap.enabled = this.shadows;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new T.Color(0x9ac5c8);
     this.scene.fog = new T.Fog(0x9ac5c8, 72, 195);
-    this.scene.add(new T.HemisphereLight(0xfff3dd, 0x8794b5, 1.65));
-    const light = new T.DirectionalLight(0xffecd4, 2.65);
-    light.position.set(-45, 85, 35);
+    this.scene.add(this.daylight);
+    const light = new T.DirectionalLight(0xffe1b4, 2.4);
+    light.position.copy(this.sunOffset);
     if (this.shadows) {
       light.castShadow = true;
       light.shadow.mapSize.set(1024, 1024);
-      light.shadow.camera.left = light.shadow.camera.bottom = -49;
-      light.shadow.camera.right = light.shadow.camera.top = 49;
+      light.shadow.camera.left = light.shadow.camera.bottom = -31;
+      light.shadow.camera.right = light.shadow.camera.top = 31;
       light.shadow.camera.far = 210;
-      light.shadow.normalBias = .08;
+      light.shadow.normalBias = .036;
     }
     this.scene.add(light, light.target);
     this.sun = light;
     this.hole.rotation.x = -Math.PI / 2;
-    this.hole.position.y = .225;
+    this.hole.position.y = .255;
     this.scene.add(this.hole);
     this.particleGeometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
     const cloud = new T.Points(this.particleGeometry, new T.PointsMaterial({ color: 0xffba6d, size: .26, transparent: true, opacity: .88, depthWrite: false }));
@@ -96,9 +92,16 @@ export class View {
     return true;
   }
 
-  setSky(color: number) {
-    (this.scene.background as T.Color).setHex(color);
-    (this.scene.fog as T.Fog).color.setHex(color);
+  setWorld(world: Landscape) {
+    (this.scene.background as T.Color).setHex(world.sky);
+    (this.scene.fog as T.Fog).color.setHex(world.sky);
+    holeShader.uniforms.rimColor.value.setHex(world.accent);
+    const night = world.id === 'neon' || world.id === 'ring' || world.id === 'alien';
+    this.daylight.color.setHex(night ? 0xaabdfa : 0xe2edf6);
+    this.daylight.groundColor.setHex(night ? 0x826da0 : 0x85807c);
+    this.daylight.intensity = night ? 1.55 : 1.48;
+    this.sun.color.setHex(night ? 0xb7d5ff : world.id === 'sahara' || world.id === 'mars' ? 0xffd6a6 : 0xffe5c4);
+    this.sun.intensity = night ? 1.6 : 2.35;
     this.renderer.shadowMap.needsUpdate = true;
   }
   private resize = () => {
@@ -153,8 +156,13 @@ export class View {
     }
     this.particleGeometry.attributes.position.needsUpdate = true;
     if (this.shadows && (this.frames % 4 === 0)) {
+      const size = 26 + radius * 1.75;
+      const shadowCamera = this.sun.shadow.camera;
+      shadowCamera.left = shadowCamera.bottom = -size;
+      shadowCamera.right = shadowCamera.top = size;
+      shadowCamera.updateProjectionMatrix();
       this.sun.target.position.copy(this.focus);
-      this.sun.position.copy(this.focus).add(new T.Vector3(-45, 85, 35));
+      this.sun.position.copy(this.focus).add(this.sunOffset);
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.frames++;
@@ -172,3 +180,4 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
