@@ -2,7 +2,7 @@ import { Vector2, MathUtils } from 'three';
 import { City, extent, pose, type Prop } from './city';
 import { Input } from './input';
 import { Audio, read, save } from './audio';
-import { canFracture, fits, maximumRadius, stage, targetRadius, thresholds, timeLeft, type Mode } from './rules';
+import { canFracture, fits, maximumRadius, pickupReach, stage, targetRadius, thresholds, timeLeft, type Mode } from './rules';
 import { View } from './view';
 import { harbor, landscapeById, landscapes } from './landscapes';
 import { spawn } from './world-layout';
@@ -57,6 +57,7 @@ function init(view: View) {
   let score = 0, swallowed = 0, elapsed = 0, radius = targetRadius(0), shake = 0, boost = 0;
   let last = performance.now();
   let lastHud = -1;
+  let pickupFeedbackPoints = 0, lastPickup = -Infinity;
   const key = () => map === harbor ? `devourer.best.${mode}` : `devourer.best.${map.id}.${mode}`;
   const best = () => Number(read(key())) || 0;
   const record = () => id('record').textContent = `BESTLEISTUNG   ${format.format(best())} PUNKTE`;
@@ -110,7 +111,8 @@ function init(view: View) {
     player.set(...spawn);
     falling.length = 0;
     unavailable.clear();
-    score = swallowed = elapsed = shake = boost = 0;
+    score = swallowed = elapsed = shake = boost = pickupFeedbackPoints = 0;
+    lastPickup = -Infinity;
     radius = targetRadius(0);
     view.reset();
     for (const name of ['toast', 'float']) id(name).classList.remove('pop');
@@ -137,24 +139,27 @@ function init(view: View) {
   function simulate(dt: number) {
     city.drive(dt, unavailable);
     const axis = input.read();
-    const speed = 8.2 + Math.min(radius, 8) * .32;
+    const speed = 11.4 + Math.min(radius, 8) * .36;
     // Match the ground projection of the camera's right and down directions.
     desired.set(.885 * axis.x + .465 * axis.y, -.465 * axis.x + .885 * axis.y).multiplyScalar(speed);
     if (axis.lengthSq()) followingClick = false;
     if (followingClick) {
       desired.copy(clickTarget).sub(player);
       const remaining = desired.length();
-      if (remaining < .22) {
+      if (remaining < .16) {
         followingClick = false;
         desired.set(0, 0);
       } else {
-        desired.setLength(Math.min(speed, remaining * 4.5));
+        desired.setLength(Math.min(speed, remaining * 7.5));
       }
     }
-    velocity.lerp(desired, 1 - Math.exp(-(axis.lengthSq() ? 7.5 : 12) * dt));
+    velocity.lerp(desired, 1 - Math.exp(-(desired.lengthSq() ? 17 : 23) * dt));
+    const previousX = player.x, previousZ = player.y;
     player.addScaledVector(velocity, dt).clampScalar(-extent, extent);
+    const stepX = player.x - previousX, stepZ = player.y - previousZ;
+    const stepLengthSquared = stepX ** 2 + stepZ ** 2;
     const nextRadius = targetRadius(score);
-    radius = MathUtils.lerp(radius, nextRadius, 1 - Math.exp(-4.8 * dt));
+    radius = MathUtils.lerp(radius, nextRadius, 1 - Math.exp(-8.5 * dt));
     if (nextRadius - radius < .005) radius = nextRadius;
     const level = stage(score);
     const fractureQueue: Prop[] = [];
@@ -170,12 +175,16 @@ function init(view: View) {
       unavailable.add(prop);
       view.burst(prop.x,prop.z,true);
     }
-    for (const prop of city.grid.near(player.x, player.y, radius)) {
-      const distance = (prop.x - player.x) ** 2 + (prop.z - player.y) ** 2;
+    const reach = pickupReach(radius) + Math.sqrt(stepLengthSquared) / 2;
+    for (const prop of city.grid.near(previousX + stepX / 2, previousZ + stepZ / 2, reach)) {
+      const dx = prop.x - previousX, dz = prop.z - previousZ;
+      const fraction = stepLengthSquared ? MathUtils.clamp((dx * stepX + dz * stepZ) / stepLengthSquared, 0, 1) : 0;
+      const distance = (dx - fraction * stepX) ** 2 + (dz - fraction * stepZ) ** 2;
       if (!fits(radius, prop.footprint, distance)) continue;
       city.grid.remove(prop);
       unavailable.add(prop);
-      falling.push({ prop, x: prop.x, z: prop.z, age: 0, duration: prop.building ? 1.35 : .51 + prop.tier * .09 });
+      boost = Math.max(boost, prop.building ? .42 : .26);
+      falling.push({ prop, x: prop.x, z: prop.z, age: 0, duration: prop.building ? 1.04 : .22 + prop.tier * .075 });
     }
     let gained = 0;
     for (let i = falling.length - 1; i >= 0; i--) {
@@ -203,8 +212,12 @@ function init(view: View) {
       score += gained;
       if (score > best()) save(key(), String(score));
       const nextLevel = stage(score);
-      audio.play(gained, nextLevel > level);
-      popup(id('float'), `+${format.format(gained)}`);
+      const continuing = elapsed - lastPickup <= .38;
+      pickupFeedbackPoints = continuing ? pickupFeedbackPoints + gained : gained;
+      lastPickup = elapsed;
+      audio.play(gained, nextLevel > level, pickupFeedbackPoints);
+      popup(id('float'), `+${format.format(pickupFeedbackPoints)}`);
+      lastHud = -1;
       if (nextLevel > level) {
         boost = 1;
         popup(id('toast'), `STUFE ${nextLevel} · ${map.goals[nextLevel - 1] ?? 'MAXIMALE GRÖSSE'}`);
@@ -216,7 +229,7 @@ function init(view: View) {
 
   function frame(now: number) {
     const realDt = Math.max(0, (now - last) / 1000);
-    const dt = Math.min(.06, realDt);
+    const dt = Math.min(.11, realDt);
     last = now;
     if (state === 'active') {
       elapsed += realDt;

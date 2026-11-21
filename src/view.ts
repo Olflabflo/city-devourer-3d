@@ -15,9 +15,9 @@ const holeShader = new T.ShaderMaterial({
       float reflection = exp(-max(0.0, r - 1.02) * 14.0) * (1.0 - smoothstep(1.09, 1.32, r));
       float angle = atan(at.y, at.x);
       float light = .68 + .24 * cos(angle - .7) + .08 * sin(time * 2.0 + angle * 4.0);
-      vec3 color = mix(vec3(.002,.003,.005), rimColor * (light + boost * .2),
+      vec3 color = mix(vec3(.002,.003,.005), rimColor * (light + boost * .55),
         max(rim, smoothstep(1.,1.075,r) * .72));
-      gl_FragColor = vec4(color, max(edge, max(rim, reflection * (.20 + boost * .18))));
+      gl_FragColor = vec4(color, max(edge, max(rim, reflection * (.20 + boost * .40))));
       #include <colorspace_fragment>
     }`,
 });
@@ -127,11 +127,11 @@ export class View {
   }
 
   render(x: number, z: number, radius: number, time: number, dt: number, menu: boolean, shake: number, boost: number) {
-    const ease = 1 - Math.exp(-5 * dt);
+    const ease = 1 - Math.exp(-(menu ? 5 : 8) * dt);
     this.focus.x = T.MathUtils.lerp(this.focus.x, menu ? -10 : x, ease);
     this.focus.z = T.MathUtils.lerp(this.focus.z, menu ? 0 : z, ease);
     const portrait = this.camera.aspect < .85;
-    this.zoom = T.MathUtils.lerp(this.zoom, (menu ? (portrait ? 37 : 42) : 19 + radius * 3.45) * (portrait ? 1.23 : 1), ease);
+    this.zoom = T.MathUtils.lerp(this.zoom, (menu ? (portrait ? 37 : 42) : 19 + radius * 3.45) * (portrait ? 1.23 : 1), 1 - Math.exp(-5 * dt));
     this.camera.position.copy(this.focus).addScaledVector(this.offset, this.zoom);
     this.camera.position.x += Math.sin(time * 49) * shake;
     this.camera.position.z += Math.cos(time * 53) * shake * .55;

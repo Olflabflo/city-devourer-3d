@@ -12,26 +12,25 @@ test('growth stages start at their thresholds and fit representative objects', (
   }
   assert.ok(targetRadius(6000) > targetRadius(1200));
 });
-test('objects that fit are pulled in once their center enters the horizon', () => {
-  assert.equal(fits(2, 1.95, 1), true);
-  assert.equal(fits(2, 2, 0), true);
+test('fitting objects are drawn in at the visible edge with a small overlap allowance', () => {
+  assert.equal(fits(2, 1, 2 ** 2), true);
+  assert.equal(fits(2, 1, 2.31 ** 2), true);
+  assert.equal(fits(2, 1, 2.42 ** 2), false);
   assert.equal(fits(2, 2.01, 0), false);
-  assert.equal(fits(2, 1, 4), false);
 });
 
-test('growth needs a larger collection at every stage and does not jump at a threshold', () => {
-  const previous = [0, 120, 350, 850, 1700, 3000];
+test('the opening unlocks the second stage after twelve typical pickups', () => {
   const typicalSmallItem = 6;
-  assert.equal(stage(39 * typicalSmallItem), 1);
-  assert.equal(stage(40 * typicalSmallItem), 2);
-  assert.ok(targetRadius(45) < 1.5);
-  for (let i = 1; i < thresholds.length; i++) {
-    if (i < previous.length) assert.ok(thresholds[i] >= 2 * previous[i]);
-    const radiusBefore = targetRadius(thresholds[i] - 1);
-    assert.ok(targetRadius(thresholds[i]) - radiusBefore < .025);
+  assert.equal(stage(11 * typicalSmallItem), 1);
+  assert.equal(stage(12 * typicalSmallItem), 2);
+  assert.ok(targetRadius(36) >= 1.45);
+  assert.ok(fits(targetRadius(72), 1.68, 0));
+  for (const threshold of thresholds.slice(1)) {
+    assert.ok(targetRadius(threshold) - targetRadius(threshold - 1) < .025);
   }
   assert.ok(targetRadius(6000) < 13);
 });
+
 test('moving and swallowing objects updates spatial membership', () => {
   const grid = new Grid();
   const car = { x: -1, z: 0 };
@@ -51,12 +50,11 @@ test('timed rounds expire at 120 seconds and endless rounds have no deadline', (
 });
 
 test('WP-12 reaches a fixed maximum only at 15,500 points', () => {
-  assert.equal(stage(239), 1);
-  assert.equal(stage(240), 2);
   assert.equal(stage(15499), 6);
   assert.equal(stage(15500), 7);
   assert.ok(targetRadius(15499) < 14.4);
   assert.equal(targetRadius(15500), 14.4);
   assert.equal(targetRadius(30000), 14.4);
 });
+
 

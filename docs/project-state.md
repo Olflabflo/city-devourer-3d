@@ -97,3 +97,19 @@ Befehle: gezielt `node --test --test-name-pattern ... src/worlds.test.ts` bzw. `
 ## WP-13 · 21 Welten mit steiler Kamera und realistischeren Materialien
 
 Der Nutzer beauftragte die Umsetzung nach dem Hafen-Mockup. Die Weltwahl enthält 21 Karten. Die Darstellung verwendet eine steilere Kamera, eigene Oberflächen für die Karten und klarere Sammelgruppen. Die vorhandene Dichte, der Menü-Rückweg, thematischer Verkehr und das Endspiel sind Teil des Standes. 21 automatisierte Tests, Build und Browserstart aller 21 Karten sind lokal geprüft. In vier Referenzkarten wurde zusätzlich die emulierte Touch-Ansicht getestet. [Umsetzung und Prüfnachweise](sdd/wp-13-preview-grafik-und-kartenauswahl/04-umsetzung.md) · [Netlify Deploy Preview von PR #1](https://deploy-preview-1--city-devourer-3d.netlify.app/).
+
+## WP-14 · Spieltempo und Sammelrückmeldung
+
+Der Nutzer beauftragte eine Überarbeitung des Spielgefühls mit Hole.io als Vergleich für die Schleife aus Bewegung, Einsammeln und Wachstum. In WP-13 verlangte Stufe 2 bei typischen Kleinteilen 40 Treffer. Passende Ziele wurden erst innerhalb von 94 % des Radius erfasst, und ein kleines Ziel brauchte 600 ms bis zur Punktegutschrift.
+
+Die neue Balance schaltet Stufe 2 bei 72 statt 240 Punkten frei. Die Sieben-Stufen-Progression endet weiterhin bei 15.500 Punkten. Passende Objekte können am sichtbaren Rand erfasst werden, auch zwischen zwei berechneten Positionen. Kamera, Eingabe und Einzug reagieren schneller. Punkteanzeige, Lichteffekt und Ton geben Rückmeldung über einzelne und dicht aufeinanderfolgende Sammelaktionen.
+
+Ein automatisierter Vergleich in Chromium steuerte in beiden Versionen nach demselben Verfahren zu erreichbaren Objekten. Er maß Spielzeit bei 60 Simulationsschritten pro Sekunde. Die Werte beschreiben einen kontrollierten Vergleich und sind keine menschlichen Spielzeiten.
+
+| Szene | Erstes Sammelobjekt vorher → nachher | Stufe 2 vorher → nachher |
+| --- | --- | --- |
+| Hafenviertel | 0,70 s → 0,32 s | 5,35 s → 0,98 s |
+| Korallenriff | 0,70 s → 0,32 s | 5,77 s → 0,70 s |
+| Neon-Megacity | 0,70 s → 0,32 s | 8,77 s → 1,55 s |
+
+Im Hafenviertel fiel das erste Fahrzeug nach 2,13 s statt 7,45 s ins Loch. Die Tests decken Randkontakt, Größenbeschränkung, kontinuierliches Wachstum und Endgröße ab. `npm test` und `npm run build` bestehen. Auslieferung über den [Netlify Deploy Preview von PR #1](https://deploy-preview-1--city-devourer-3d.netlify.app/).
