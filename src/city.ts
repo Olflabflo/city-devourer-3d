@@ -29,13 +29,12 @@ export type Prop = {
 };
 const pivot = new T.Object3D();
 const scratch = new T.Matrix4();
-const asphalt = 0x455667;
 const cement = 0xc8b6a0;
-const grass = 0x76a76d;
+const grass = 0x369e46;
 const dark = 0x283949;
-const glass = 0x9dd6d8;
-const warm = 0xffd675;
-const palette = [0xec856e, 0x60a8ab, 0xe9b95e, 0xdfcfb3, 0x797bb0, 0x5593be];
+const glass = 0x52b8ed;
+const warm = 0xffbd37;
+const palette = [0xf15636, 0x0db49e, 0xe9a524, 0xf0c98f, 0x7860cf, 0x3276d1];
 
 function part(color: number, x: number, y: number, z: number, w: number, h: number, d: number, shape: Shape = 'box', angle = 0) {
   pivot.position.set(x, y, z);
@@ -151,15 +150,35 @@ export class City {
   readonly grid = new Grid<Prop>();
   readonly objects: Prop[] = [];
   readonly traffic: Prop[] = [];
-  private readonly material = new T.MeshLambertMaterial();
-  private readonly ground: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>;
+  private readonly material = new T.MeshStandardMaterial({ roughness: .76 });
+  private readonly ground: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
 
   private readonly start = new Map<Prop, [number, number]>();
 
   constructor(shadows: boolean, landscape: Landscape = harbor) {
-    const ground = this.ground = new T.Mesh(new T.PlaneGeometry(270, 270), new T.MeshLambertMaterial({
-      color: landscape.id === harbor.id ? asphalt : landscape.ground,
+    const ground = this.ground = new T.Mesh(new T.PlaneGeometry(270, 270), new T.MeshStandardMaterial({
+      color: landscape.ground,
+      roughness: landscape.group === 'Wasser' ? .56 : .94,
     }));
+    const surface = landscape.group === 'Wasser' || landscape.id === 'arctic' ? 'ripples'
+      : landscape.group === 'Science-Fiction' && landscape.id !== 'mars' ? 'panels' : 'groundDetail';
+    ground.material.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec2 terrainPosition;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nterrainPosition = position.xy;');
+      shader.fragmentShader = 'varying vec2 terrainPosition;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>', `
+        #include <color_fragment>
+        vec2 p = terrainPosition;
+        float grain = fract(52.9829189 * fract(dot(floor(p * 6.0), vec2(.06711056,.00583715))));
+        float ripples = pow(.5 + .5 * sin(p.y * 1.9 + sin(p.x * .32) * 2.4), 12.0) *
+          (.35 + .65 * sin(p.x * .76) * sin(p.x * .76));
+        vec2 tile = abs(fract(p / vec2(5.0, 3.0)) - .5);
+        float panels = -smoothstep(.458, .495, max(tile.x, tile.y));
+        float groundDetail = .35 * sin(p.x * .57 + sin(p.y * .42));
+        diffuseColor.rgb *= .92 + .11 * grain + .07 * sin(p.x * .23 + sin(p.y * .33)) + .23 * ${surface};
+      `);
+    };
+    ground.material.customProgramCacheKey = () => surface;
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = shadows;
     this.root.add(ground);
@@ -198,6 +217,18 @@ export class City {
         }
         for (let s = -3; s <= 3; s++) {
           paving.push(part(0xe4e2c5, 15 + s * .87, .014, 9.6, .46, .02, 1.36), part(0xe4e2c5, 9.6, .014, 15 + s * .87, 1.36, .02, .46));
+        }
+        for (const side of [-1, 1]) {
+          for (const offset of [-7.5, -2.5, 2.5, 7.5]) {
+            paving.push(
+              part(0x6d7884, side * 10.4, .164, offset, .12, .012, 4.7),
+              part(0x6d7884, offset, .164, side * 10.4, 4.7, .012, .12),
+            );
+          }
+        }
+        if (park) for (const x of [-3.3, 3.3]) for (const z of [-3.3, 3.3]) {
+          paving.push(part(0x245e39, x, .182, z, 1.9, .15, .78, 'crown'));
+          for (const offset of [-.54, 0, .54]) paving.push(part(0xfa4c65, x + offset, .29, z, .14, .13, .14, 'crown'));
         }
         add(0, 0, 0, 0, 0, paving);
         if (park) {
@@ -331,4 +362,5 @@ export class City {
     }
   }
 }
+
 

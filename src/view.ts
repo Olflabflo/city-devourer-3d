@@ -1,19 +1,23 @@
 import * as T from 'three';
 
 const holeShader = new T.ShaderMaterial({
-  uniforms: { time: { value: 0 }, boost: { value: 0 } },
+  uniforms: { time: { value: 0 }, boost: { value: 0 }, tint: { value: new T.Color(0xc2ff27) } },
   vertexShader: `varying vec2 at;
     void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec2 at; uniform float time; uniform float boost;
+  fragmentShader: `varying vec2 at; uniform float time; uniform float boost; uniform vec3 tint;
     void main() {
       float r = length(at);
       float angle = atan(at.y, at.x);
-      float pulse = .5 + .5 * sin(angle * 7.0 + time * 3.0 - r * 18.0);
-      float rim = smoothstep(.87,.97,r) * (1.0-smoothstep(.983,1.0,r));
-      float wall = smoothstep(.65,.94,r) * (1.0 - smoothstep(.94,.98,r));
-      vec3 col = vec3(.004,.007,.014) + vec3(.038,.065,.095)*wall*(.5+.5*pulse);
-      col += rim * mix(vec3(.08,.30,.22),vec3(.72,1.0,.37),.48 + .35*pulse + .17*boost);
+      float spiral = angle * 7.0 - 18.0 * log(max(r, .08)) + time * 2.8;
+      float filaments = pow(.5 + .5 * sin(spiral), 6.0);
+      float inner = smoothstep(.14,.84,r) * (1.0 - smoothstep(.85,.98,r));
+      float rim = smoothstep(.87,.982,r) * (.6 + .4 * sin(angle * 11.0 - time * 4.0));
+      float outline = smoothstep(.968,.988,r);
+      vec3 col = vec3(.002,.003,.012) + tint * filaments * inner * (.22 + .12 * boost);
+      col += tint * (.65 * rim + outline * .48);
+      col += vec3(.55,.65,.85) * outline * rim * .64;
       gl_FragColor = vec4(col,1.0);
+      #include <colorspace_fragment>
     }`,
 });
 
@@ -29,6 +33,9 @@ export class View {
   private ratio = Math.min(devicePixelRatio, this.shadows ? 1.7 : 1.3);
   private sampleTime = 0;
   private frames = 0;
+  private readonly sparks = new T.PointsMaterial({
+    color: 0xc2ff27, size: .28, transparent: true, opacity: .9, depthWrite: false, blending: T.AdditiveBlending,
+  });
   private readonly particleGeometry = new T.BufferGeometry();
   private readonly positions = new Float32Array(240 * 3);
   private readonly particles = Array.from({ length: 240 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0 }));
@@ -42,8 +49,8 @@ export class View {
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new T.Color(0x9ac5c8);
     this.scene.fog = new T.Fog(0x9ac5c8, 90, 245);
-    this.scene.add(new T.HemisphereLight(0xfff3dd, 0x8da9bf, 2.1));
-    const light = new T.DirectionalLight(0xffecd4, 2.1);
+    this.scene.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, 1.35));
+    const light = new T.DirectionalLight(0xffebce, 2.35);
     light.position.set(-45, 85, 35);
     if (this.shadows) {
       light.castShadow = true;
@@ -53,13 +60,15 @@ export class View {
       light.shadow.camera.far = 210;
       light.shadow.normalBias = .08;
     }
-    this.scene.add(light, light.target);
+    const fill = new T.DirectionalLight(0xa3c8ff, .65);
+    fill.position.set(28, 12, -37);
+    this.scene.add(light, light.target, fill);
     this.sun = light;
     this.hole.rotation.x = -Math.PI / 2;
     this.hole.position.y = .225;
     this.scene.add(this.hole);
     this.particleGeometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
-    const cloud = new T.Points(this.particleGeometry, new T.PointsMaterial({ color: 0xc4ff82, size: .26, transparent: true, opacity: .88, depthWrite: false }));
+    const cloud = new T.Points(this.particleGeometry, this.sparks);
     cloud.frustumCulled = false;
     this.scene.add(cloud);
     container.append(this.renderer.domElement);
@@ -69,7 +78,9 @@ export class View {
 
   private readonly sun: T.DirectionalLight;
 
-  setSky(color: number) {
+  setAtmosphere(color: number, accent: number) {
+    holeShader.uniforms.tint.value.setHex(accent);
+    this.sparks.color.setHex(accent);
     (this.scene.background as T.Color).setHex(color);
     (this.scene.fog as T.Fog).color.setHex(color);
     this.renderer.shadowMap.needsUpdate = true;
@@ -145,3 +156,4 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 }
+

@@ -1,6 +1,6 @@
 # City Devourer 3D
 
-Ein clientseitiges 3D-Arcadespiel mit 30 prozeduralen Landschaften. Sammle Kleinteile, bis der Riss groß genug für Schiffe, Berggipfel oder Raumstationen ist.
+Ein clientseitiges 3D-Arcadespiel mit 21 prozeduralen Landschaften. Sammle Kleinteile, bis der Riss groß genug für Schiffe, Berggipfel oder Raumstationen ist.
 
 ## Lokal starten
 
@@ -38,4 +38,5 @@ Falls die Veröffentlichung noch aussteht, lege in GitHub ein leeres Repository 
 
 Für einen manuellen Upload kann der gebaute Ordner `dist` direkt als statisches Netlify-Deployment hochgeladen werden. Dieses Verfahren richtet keine automatischen Deployments aus GitHub ein.
 Projektstand, Roadmap und Entscheidungen findest du unter [docs/project-state.md](docs/project-state.md).
+
 

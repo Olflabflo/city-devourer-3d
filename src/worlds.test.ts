@@ -7,7 +7,9 @@ import { InstancedMesh, Scene } from 'three';
 import { planWorld } from './world-layout.ts';
 import { landscapeById } from './landscapes.ts';
 
-test('the landscapes generate distinct layouts with attainable growth chains', () => {
+test('the 21 landscapes generate distinct layouts with attainable growth chains', () => {
+  assert.equal(landscapes.length, 21);
+  assert.equal(new Set(landscapes.map(world => world.id)).size, 21);
   const layouts = new Set<string>();
   for (const world of landscapes) {
     const map = new City(false, world);
@@ -37,7 +39,7 @@ test('the landscapes generate distinct layouts with attainable growth chains', (
 
 test('disposing a landscape releases its scene objects and instance data', () => {
   const scene = new Scene();
-  const world = new City(false, landscapes[18]);
+  const world = new City(false, landscapeById('ants'));
   scene.add(world.root);
   const meshes = world.root.children.filter(object => object instanceof InstancedMesh);
   assert.ok(meshes.length > 0);
@@ -57,3 +59,4 @@ test('river maps have a continuous water channel distinct from the banks', () =>
     assert.ok(new Set(channel.map(p => p.yaw)).size > 2, `${id} channel bends along the terrain`);
   }
 });
+

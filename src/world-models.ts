@@ -8,11 +8,11 @@ export function piece(color: number, x: number, y: number, z: number, w: number,
   return { color, x, y, z, w, h, d, shape, yaw, pitch, roll };
 }
 
-const bark = 0x75513d;
-const metal = 0x3f4a58;
-const ivory = 0xf4e3c1;
-const foliage = 0x437d4d;
-const glass = 0x82c1df;
+const bark = 0x87481f;
+const metal = 0x283650;
+const ivory = 0xffd78e;
+const foliage = 0x168443;
+const glass = 0x3faee9;
 const white = 0xf3f1e3;
 
 export function model(name: string, a: number, b: number): Piece[] {
@@ -258,3 +258,4 @@ export function model(name: string, a: number, b: number): Piece[] {
     default: throw new Error(`Unknown landscape model: ${name}`);
   }
 }
+
