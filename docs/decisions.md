@@ -6,6 +6,7 @@
 | D02 | 8. November 2026 · entschieden | Alle 30 Karten direkt verfügbar. Eine Kampagne mit Freischaltungen würde einen zusätzlichen Fortschrittszustand erfordern. Zeit- und Endlosmodus stehen für jede Karte bereit. | [S1 und Freigabe](sdd/30-landschaften/02-spezifikation.md) |
 | D03 | 8. November 2026 · entschieden | Rekorde sind pro Karten-ID und Modus getrennt. Das Hafenviertel behält die bisherigen Schlüssel, damit vorhandene lokale Daten weiterhin gelesen werden. | [REQ-005](sdd/30-landschaften/02-spezifikation.md#anforderungen-und-abnahme) |
 | D04 | 8. November 2026 · entschieden | Gemeinsame Regeln und wiederverwendbare Modellbausteine für clientseitige Welten. Nur die aktive Kartenszene bleibt geladen. Dadurch kann die bestehende statische Auslieferung weiter genutzt werden. | [REQ-002 und REQ-007](sdd/30-landschaften/02-spezifikation.md#anforderungen-und-abnahme) |
+| D05 | 5. Dezember 2026 · vorgeschlagen | Der Kartenkatalog umfasst 21 statt 30 Karten. Commit 512266b vom 21. November hat neun Karten aus S1 entfernt, Tests und README sind angepasst. Bestätigung und Begründung durch den Nutzer stehen aus. Bei Bestätigung ersetzt D05 die Kartenzahl in D01 und D02. Alternativ werden die neun Karten wieder aufgenommen. | [Commit 512266b](https://github.com/Olflabflo/city-devourer-3d/commit/512266b09ed0975c5f9ef379ddb1c14acda9a01f), [Anforderungen](requirements.md#lücken-und-offene-fragen) |
 
 Die Produktentscheidungen A1 und S1 wurden vom Nutzer freigegeben. Technische Ausführung und Nachweise liegen bei Codex.
 
