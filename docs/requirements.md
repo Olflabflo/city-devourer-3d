@@ -1,6 +1,6 @@
 # Anforderungen und Testabdeckung – City Devourer 3D
 
-Stand: 5. Dezember 2026 · Revision `512266b`. Maßgeblich bleibt die [Spezifikation S1](sdd/30-landschaften/02-spezifikation.md#anforderungen-und-abnahme). Diese Übersicht ordnet ihre Anforderungen Tests und Nachweisen zu und kopiert sie nicht.
+Stand: 6. Dezember 2026 · Revision `512266b` mit WP-06. Maßgeblich bleibt die [Spezifikation S1](sdd/30-landschaften/02-spezifikation.md#anforderungen-und-abnahme). Diese Übersicht ordnet ihre Anforderungen Tests und Nachweisen zu und kopiert sie nicht.
 
 Priorität · Muss, Soll, Kann, Nicht. Status · offen, in Arbeit, umgesetzt, technisch geprüft, fachlich abgenommen, verworfen.
 
@@ -8,7 +8,7 @@ Priorität · Muss, Soll, Kann, Nicht. Status · offen, in Arbeit, umgesetzt, te
 
 | ID | Kurzfassung | Priorität | Status | Bemerkung |
 | --- | --- | --- | --- | --- |
-| REQ-001 | Kartenwahl, alle Karten direkt wählbar, Hafenviertel vorausgewählt | Muss | ! Abweichung | Code liefert 21 statt der in AC-001 geforderten 30 Karten. Entscheidung D05 ausstehend |
+| REQ-001 | Kartenwahl, alle Karten direkt wählbar, Hafenviertel vorausgewählt | Muss | technisch geprüft | Seit D05 gilt AC-001 mit 21 Karten |
 | REQ-002 | Eigenständige Welten mit Layout und Wahrzeichen | Muss | technisch geprüft | Sichtprüfung nach der Optiküberarbeitung in 512266b nur stichprobenartig |
 | REQ-003 | Verschlucken und Wachstum auf allen Karten | Muss | technisch geprüft | Automatisiert für alle 21 Karten |
 | REQ-004 | Runden, Neustart und Kartenwechsel | Muss | technisch geprüft | Browsernachweis vom 8. November, Kartenwechsel am 5. Dezember erneut |
@@ -21,7 +21,7 @@ Priorität · Muss, Soll, Kann, Nicht. Status · offen, in Arbeit, umgesetzt, te
 
 | Anforderung | Abnahmekriterium | Test oder manuelle Abnahme | Letzter Nachweis |
 | --- | --- | --- | --- |
-| REQ-001 | AC-001 | T01 Browserauswahl (nicht im Repository) · `worlds.test.ts` prüft 21 eindeutige IDs | 5. Dezember 2026, 512266b: 21 Karten, Hafen vorausgewählt, 0 Fehler. Gegen AC-001 nicht erfüllt |
+| REQ-001 | AC-001 | T01 Browserauswahl (nicht im Repository) · `worlds.test.ts` prüft 21 eindeutige IDs | 6. Dezember 2026: 21 Karten, Hafen vorausgewählt, 0 Fehler. Erfüllt AC-001 in der Fassung von D05 |
 | REQ-002 | AC-002 | `worlds.test.ts` eindeutige Layouts, Flussprofil · Sichtprüfung aller Karten | Automatisiert 5. Dezember bestanden. Vollständige Sichtprüfung zuletzt 8. November für 30 Karten |
 | REQ-003 | AC-003 | `worlds.test.ts` Wachstumskette · `rules.test.ts` Stufen und Verschluckregel | 5. Dezember 2026, 512266b: bestanden |
 | REQ-004 | AC-004 | T03 Browserrunde (nicht im Repository) · `rules.test.ts` Zeitlimit | Zeitlimit 5. Dezember bestanden. Pause und Kartenwechsel 5. Dezember im Browser bestanden. Endlosabschluss zuletzt 8. November |
@@ -32,7 +32,5 @@ Priorität · Muss, Soll, Kann, Nicht. Status · offen, in Arbeit, umgesetzt, te
 
 ## Lücken und offene Fragen
 
-- **Kartenkatalog.** Gegenüber S1 fehlen Segelflotte, Eisbrecher-Passage, Griechische Akropolis, Wikingerfjord, Picknickdecke, Werkbank, Schreibtisch, Mondbasis und Orbitaler Schrottplatz. Ist die Auswahl von 21 Karten endgültig? → D05
 - **Browsertests nicht versioniert.** T01, T03, T04 und T06 wurden mit Skripten außerhalb des Repositorys ausgeführt. Rekorde und Endlosabschluss sind dadurch nach Änderungen nicht automatisch nachprüfbar. Vorschlag WP-07.
 - **Veraltete Sichtprüfung.** Nach der Optiküberarbeitung in 512266b fehlt eine vollständige Galerieprüfung aller 21 Karten.
-- **Inhaltlicher Fehler.** Das Arktis-Ziel heißt „Polaruhütten“ statt „Polarhütten“.

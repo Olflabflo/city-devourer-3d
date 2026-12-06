@@ -3,6 +3,8 @@
 8. November 2026 · Grundlage: freigegebene Projektanalyse A1  
 Ausgangscommit: `1354abd9f31b0ec86b8752f097981ae26453c997`
 
+> **Änderung durch D05 (6. Dezember 2026).** Der Katalog umfasst 21 Karten. Die Nummern 07, 12, 15, 17, 21, 22, 24, 25 und 30 sind entfallen. AC-001 gilt mit 21 statt 30 Einträgen. Der übrige Text bleibt als freigegebener Stand erhalten. Siehe [Entscheidungen](../../decisions.md).
+
 ## Umfang und Entscheidungen
 
 Das Spiel erhält 30 direkt wählbare Karten einschließlich des bisherigen Hafenviertels. Jede Karte bietet den Zeitmodus und den Endlosmodus. Dieselbe Karte bleibt bei einem Neustart ausgewählt. Jede Karte und jeder Modus haben einen eigenen lokalen Rekord.
