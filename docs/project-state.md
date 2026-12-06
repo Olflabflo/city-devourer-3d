@@ -11,6 +11,8 @@ City Devourer 3D ist ein statisch ausgeliefertes WebGL-Arcadespiel für Desktop 
 - [Freigegebene Spezifikation S1](sdd/30-landschaften/02-spezifikation.md)
 - [Umsetzungs- und Prüfprotokoll](sdd/30-landschaften/03-umsetzung.md)
 
+**Übersichtsseite.** Das private Claude-Artefakt „City Devourer Projektplan“ zeigt Zeitplan, To-dos, Pakete und Risiken. Es liest seine Daten live aus seinem Datenspeicher. Nach jeder Etappe und jeder Änderung an diesen Dateien wird der Datenspeicher aktualisiert. Knöpfe auf der Seite schicken Aufträge als Kommentar an Claude.
+
 ```text
 Requirements ! → Design ✓ → Development ✓ → Testing ● → Deployment ? → Maintenance ●
 ```
