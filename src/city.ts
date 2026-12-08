@@ -3,23 +3,13 @@ import { Grid } from './rules.ts';
 import { harbor, type Landscape } from './landscapes.ts';
 import { planWorld } from './world-layout.ts';
 import type { Piece } from './world-models.ts';
+import { finishes, materials, shapes, type Finish, type Shape } from './shapes.ts';
+import * as harborModels from './harbor-models.ts';
 
 export const block = 30;
 export const extent = 105;
-const shapes = {
-  box: new T.BoxGeometry(),
-  crown: new T.IcosahedronGeometry(1, 0), pole: new T.CylinderGeometry(.5, .5, 1, 7),
-  wheel: new T.CylinderGeometry(.5, .5, 1, 10).rotateX(Math.PI / 2),
-  cone: new T.ConeGeometry(.5, 1, 9),
-  pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
-  gem: new T.OctahedronGeometry(.5),
-  ring: new T.TorusGeometry(.39, .11, 6, 32).rotateX(-Math.PI / 2),
-  sphere: new T.SphereGeometry(.5, 10, 6),
-  hull: new T.CylinderGeometry(.57, .38, 1, 6).rotateY(Math.PI / 6),
-};
-type Shape = keyof typeof shapes;
 type Part = {
-  shape: Shape; color: number; local: T.Matrix4;
+  shape: Shape; finish: Finish; color: number; local: T.Matrix4;
   mesh?: T.InstancedMesh; slot?: number;
 };
 type Traffic = { axis: 'x' | 'z'; center: number; span: number; speed: number };
@@ -36,12 +26,12 @@ const glass = 0x52b8ed;
 const warm = 0xffbd37;
 const palette = [0xf15636, 0x0db49e, 0xe9a524, 0xf0c98f, 0x7860cf, 0x3276d1];
 
-function part(color: number, x: number, y: number, z: number, w: number, h: number, d: number, shape: Shape = 'box', angle = 0) {
+function part(color: number, x: number, y: number, z: number, w: number, h: number, d: number, shape: Shape = 'box', angle = 0): Part {
   pivot.position.set(x, y, z);
   pivot.rotation.set(0, angle, 0);
   pivot.scale.set(w, h, d);
   pivot.updateMatrix();
-  return { color, shape, local: pivot.matrix.clone() };
+  return { color, shape, finish: 'matte', local: pivot.matrix.clone() };
 }
 
 function toPart(p: Piece): Part {
@@ -49,7 +39,7 @@ function toPart(p: Piece): Part {
   pivot.rotation.set(p.pitch, p.yaw, p.roll);
   pivot.scale.set(p.w, p.h, p.d);
   pivot.updateMatrix();
-  return { color: p.color, shape: p.shape, local: pivot.matrix.clone() };
+  return { color: p.color, shape: p.shape, finish: p.finish, local: pivot.matrix.clone() };
 }
 
 function sizedParts(pieces: Piece[], footprint: number) {
@@ -85,72 +75,18 @@ export function pose(prop: Prop, x = prop.x, y = prop.y, z = prop.z, pitch = 0, 
   }
 }
 
-function building(w: number, h: number, d: number, color: number, tower: boolean) {
-  const parts = [
-    part(0xa99588, 0, .18, 0, w + .3, .36, d + .3),
-    part(color, 0, h / 2, 0, w, h, d),
-    part(dark, 0, h + .12, 0, w + .15, .24, d + .15),
-    part(0x798e94, w * .15, h + .5, 0, w * .25, .85, d * .35),
-    part(dark, 0, .75, d / 2 + .02, .9, 1.5, .08),
-  ];
-  const floors = Math.max(1, Math.floor((h - 1.5) / 1.55));
-  for (let i = 0; i < floors; i++) {
-    const y = 1.85 + i * 1.55;
-    const tint = i % 3 === 1 ? 0x75b8c6 : glass;
-    for (const side of [-1, 1]) {
-      parts.push(part(tint, 0, y, side * (d / 2 + .02), w * .74, .53, .06));
-      parts.push(part(tint, side * (w / 2 + .02), y, 0, .06, .53, d * .72));
-      if (!tower) parts.push(part(color, 0, y, side * (d / 2 + .055), .24, .56, .065));
-    }
-  }
-  if (tower) parts.push(part(warm, w * .15, h + 1.48, 0, .14, 1.25, .14, 'pole'));
-  return parts;
-}
-
-function tree(large: boolean) {
-  const size = large ? 1.57 : .82;
-  return [
-    part(0x82644c, 0, size * 1.02, 0, .33, size * 2.04, .33, 'pole'),
-    part(large ? 0x318a71 : 0x4b9e67, 0, size * 2.0, 0, size, size * 1.26, size, 'crown'),
-    part(0x8cba62, -.23, size * 2.58, .06, size * .67, size * .86, size * .71, 'crown'),
-  ];
-}
-function bench() {
-  return [
-    part(0xb76f49, 0, .53, 0, 1.68, .15, .55),
-    part(0xc28657, 0, .87, -.25, 1.68, .37, .11),
-    ...[-.62, .62].map(x => part(dark, x, .27, 0, .12, .55, .45)),
-  ];
-}
-function person(color: number) {
-  return [
-    part(dark, -.11, .25, 0, .13, .5, .18), part(dark, .11, .25, 0, .13, .5, .18),
-    part(color, 0, .73, 0, .38, .52, .24), part(0xe1ad81, 0, 1.13, 0, .19, .2, .19, 'crown'),
-  ];
-}
-function car(truck: boolean, color: number) {
-  const length = truck ? 6 : 3.75;
-  const width = truck ? 2.13 : 1.52;
-  const parts = [
-    part(color, 0, .52, 0, length, .64, width),
-    part(dark, .34, .99, 0, 1.42, .6, width * .85),
-    part(color, .31, 1.32, 0, 1.02, .14, width * .84),
-  ];
-  if (truck) parts.push(part(0xe6e2c7, -1.07, 1.43, 0, 3.46, 1.64, width));
-  for (const z of [-1, 1]) {
-    for (const x of [-length * .32, length * .32]) parts.push(part(dark, x, .3, z * width / 2, .59, .59, .22, 'wheel'));
-    parts.push(part(warm, length / 2, .63, z * width * .33, .09, .19, .24));
-    parts.push(part(0xf07868, -length / 2, .63, z * width * .33, .09, .15, .22));
-  }
-  return parts;
-}
+const building = (w: number, h: number, d: number, color: number, tower: boolean) => harborModels.building(w, h, d, color, tower).map(toPart);
+const tree = (large: boolean) => harborModels.tree(large).map(toPart);
+const bench = () => harborModels.bench().map(toPart);
+const person = (color: number) => harborModels.person(color).map(toPart);
+const car = (truck: boolean, color: number) => harborModels.car(truck, color).map(toPart);
 
 export class City {
   readonly root = new T.Group();
   readonly grid = new Grid<Prop>();
   readonly objects: Prop[] = [];
   readonly traffic: Prop[] = [];
-  private readonly material = new T.MeshStandardMaterial({ roughness: .76 });
+  private readonly materials = materials();
   private readonly ground: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
 
   private readonly start = new Map<Prop, [number, number]>();
@@ -193,6 +129,7 @@ export class City {
       return seed / 4294967296;
     };
     const color = () => palette[Math.floor(random() * palette.length)];
+    const districts = new Map<string, Prop[]>();
 
     for (let ix = -3; ix <= 3; ix++) {
       for (let iz = -3; iz <= 3; iz++) {
@@ -282,9 +219,11 @@ export class City {
         const truck = (ix - iz * 2) % 4 === 0;
         if (iz !== 3) add(-7, 13.3, truck ? 4 : 3, truck ? 3.25 : 2.1, truck ? 58 : 35, car(truck, color()), 0, { axis:'x', center:cx, span:14.5, speed:1.1 + random() });
         if (ix !== 3) add(16.6, 6, 3, 2.1, 35, car(false, color()), Math.PI / 2, { axis:'z', center:cz, span:14.5, speed:-1.3 - random() });
-        this.batch(lot, shadows);
+        const key = `${Math.floor((ix + 3) / 3.5)},${Math.floor((iz + 3) / 3.5)}`;
+        districts.set(key, [...(districts.get(key) ?? []), ...lot]);
       }
     }
+    for (const district of districts.values()) this.batch(district, shadows);
     this.reset();
   }
 
@@ -295,7 +234,7 @@ export class City {
     for (const object of objects) {
       const { x, z, tier, points, radius, yaw, pieces } = object;
       const prop = { x, z, tier, points, footprint:radius, angle:yaw, y:.083, parts:sizedParts(pieces, radius) };
-      const key = `${Math.floor(x / 36)},${Math.floor(z / 36)}`;
+      const key = `${Math.floor(x / 60)},${Math.floor(z / 60)}`;
       const chunk = chunks.get(key) ?? [];
       chunk.push(prop);
       chunks.set(key, chunk);
@@ -306,11 +245,11 @@ export class City {
   }
 
   private batch(lot: Prop[], shadows: boolean) {
-    for (const shape of Object.keys(shapes) as Shape[]) {
-      const entries = lot.flatMap(prop => prop.parts.filter(p => p.shape === shape));
+    for (const shape of Object.keys(shapes) as Shape[]) for (const finish of finishes) {
+      const entries = lot.flatMap(prop => prop.parts.filter(p => p.shape === shape && p.finish === finish));
       if (!entries.length) continue;
-      const mesh = new T.InstancedMesh(shapes[shape], this.material, entries.length);
-      mesh.castShadow = shadows;
+      const mesh = new T.InstancedMesh(shapes[shape], this.materials[finish], entries.length);
+      mesh.castShadow = shadows && finish !== 'glow';
       mesh.receiveShadow = shadows;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       const tint = new T.Color();
@@ -347,7 +286,7 @@ export class City {
       if (child instanceof T.InstancedMesh) child.dispose();
     }
     this.root.clear();
-    this.material.dispose();
+    for (const material of Object.values(this.materials)) material.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
   }

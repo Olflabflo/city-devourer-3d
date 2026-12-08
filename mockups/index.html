@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City Devourer 3D · Objekt-Mockups</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1425;--panel:#141c26;--panel2:#172339;--ink:#f8f5e8;--soft:#d8e0df;--muted:#aab7bf;--line:#ffffff1f;--lime:#c2ff27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{padding:28px max(4vw,16px) 8px;max-width:1300px;margin:0 auto}
+h1{font:900 clamp(26px,4vw,40px)/1.05 system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h1 span{color:var(--lime)}
+p{margin:0;color:var(--soft);max-width:78ch}
+nav{position:sticky;top:0;z-index:4;background:#0b1425f2;backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .in{max-width:1300px;margin:0 auto;padding:8px max(4vw,16px);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.grp b{font-size:12px;color:var(--muted);font-weight:700;margin-right:2px;text-transform:uppercase;letter-spacing:.05em}
+.w{font:inherit;font-size:13px;font-weight:600;color:var(--soft);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 11px;min-height:36px;cursor:pointer}
+.w[aria-pressed=true]{background:var(--lime);color:#101910;border-color:var(--lime)}
+main{max-width:1300px;margin:0 auto;padding:16px max(4vw,16px) 48px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:6px 0 16px;color:var(--muted);font-size:14px}
+.bar label{display:flex;gap:8px;align-items:center}
+h2{font:800 24px/1.1 system-ui,sans-serif;margin:8px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px}
+.card h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.card h3 small{color:var(--muted);font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+figure{margin:0}
+canvas{width:100%;aspect-ratio:6/5;border-radius:8px;display:block;background:#203040}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+figcaption.new{color:var(--lime)}
+.note{font-size:13px;color:var(--muted);margin-top:24px}
+</style></head>
+<body>
+<header><h1>Objekt-Mockups: <span>Vorher und Nachher</span></h1>
+<p>Alle Sammelobjekte der 21 Welten, links der aktuelle Stand im Spiel, rechts der neue Entwurf. Beide werden mit demselben Licht und Code wie im Spiel gerendert. Kommentiere direkt an einem Objekt, was dir gefällt oder was anders werden soll.</p></header>
+<nav><div class="in" id="tabs"></div></nav>
+<main>
+  <div class="bar">
+    <label>Drehung <input type="range" id="turn" min="0" max="360" value="35"></label>
+    <label><input type="checkbox" id="game"> Spielperspektive (steil von oben)</label>
+    <span id="stats"></span>
+  </div>
+  <h2 id="title"></h2><p id="desc"></p>
+  <div class="grid" id="grid" style="margin-top:14px"></div>
+  <p class="note">Entwurf für WP-08 · Branch claude/project-thread-8jb1nt. Die Objekte werden im Spiel auf ihre Stufengröße skaliert; hier stehen alle gleich groß nebeneinander.</p>
+</main>
+<script type="module" src="./mockup.ts"></script>
+</body></html>
