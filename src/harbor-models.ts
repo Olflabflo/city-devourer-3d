@@ -1,4 +1,4 @@
-import { piece, shade, type Piece } from './world-models.ts';
+import { piece, shade, withContactShadow, type Piece } from './world-models.ts';
 import type { Shape } from './shapes.ts';
 
 // Harbor props use absolute sizes (metres-ish); the harbor generator places them as they are.
@@ -37,6 +37,8 @@ export function building(w: number, h: number, d: number, color: number, tower: 
         const lit = (i * 7 + c * 3 + (side > 0 ? 1 : 0)) % 5 === 0;
         parts.push((lit ? l : g)(lit ? 0xffe2a0 : glass, x, y, side * (d / 2 + .02), w * .45 / cols, .75, .05));
         parts.push(m(trim, x, y - .43, side * (d / 2 + .06), w * .55 / cols, .07, .1));
+        if ((i + c) % 3 === 0 && side > 0) parts.push(m(0x8a5a36, x, y - .36, d / 2 + .12, w * .45 / cols, .12, .14),
+          ...[-1, 0, 1].map(k => m([0xff6f91, 0xffd23a, 0xf15636][(c + k + 3) % 3], x + k * w * .14 / cols, y - .27, d / 2 + .13, .07, .06, .06, 'crown')));
       }
       parts.push(g(glass, side * (w / 2 + .02), y, 0, .05, .75, d * .55));
     }
@@ -57,12 +59,12 @@ export function building(w: number, h: number, d: number, color: number, tower: 
       m(0x8a6a4a, w * .25, h + .9, d * .2, .9, 1.2, .9, 'pole'), m(0x6a4a32, w * .25, h + 1.55, d * .2, 1.0, .25, 1.0, 'cone'),
       ...[-1, 1].flatMap(s => [m(0x6a4a32, w * .25 + s * .35, h + .35, d * .2, .06, .7, .06, 'pole')]));
   }
-  return parts;
+  return parts.map(p => p.shape === 'sphere' && Math.max(p.w, p.h, p.d) < .15 ? { ...p, shape: 'bead' as const } : p);
 }
 
 export function tree(large: boolean): Piece[] {
   const s = large ? 1.57 : .82;
-  return [
+  return withContactShadow([
     m(0x7a5a40, 0, s * .45, 0, .42, s * .9, .42, 'cone'),
     m(0x82644c, 0, s * .8, 0, .28, s * 1.6, .28, 'pole'),
     m(large ? 0x2f8a5a : 0x4b9e67, 0, s * 1.95, 0, s * 1.7, s * 1.35, s * 1.7, 'leafy'),
@@ -70,25 +72,25 @@ export function tree(large: boolean): Piece[] {
     m(0x8cba62, -s * .3, s * 2.65, -s * .15, s * .95, s * .8, s * .95, 'leafy', 2),
     m(large ? 0x26774c : 0x3f8a58, -s * .5, s * 1.75, s * .45, s * .9, s * .7, s * .9, 'leafy', 3),
     m(0x9c8a72, 0, .03, 0, s * 1.1, .06, s * 1.1, 'pole'),
-  ];
+  ], .8);
 }
 
 export function bench(): Piece[] {
-  return [
+  return withContactShadow([
     ...[-.17, 0, .17].map(z => m(0xb76f49, 0, .55, z, 1.68, .06, .14)),
     ...[0, 1].map(i => m(0xc28657, 0, .8 + i * .17, -.28, 1.68, .12, .05)),
     ...[-.65, .65].flatMap(x => [m(dark, x, .27, 0, .08, .55, .45), m(dark, x, .7, -.26, .08, .5, .06), m(dark, x, .62, 0, .08, .06, .5)]),
-  ];
+  ], .9);
 }
 
 export function person(color: number): Piece[] {
-  return [
+  return withContactShadow([
     m(0x2e3a52, -.1, .27, 0, .15, .54, .17, 'capsule'), m(0x2e3a52, .1, .27, 0, .15, .54, .17, 'capsule'),
     m(color, 0, .78, 0, .42, .55, .26, 'capsule'),
     ...[-1, 1].map(s => m(color, s * .25, .75, 0, .11, .45, .11, 'capsule', 0, 0, s * .12)),
     m(0xe1ad81, 0, 1.18, 0, .24, .26, .24, 'sphere'),
     m(0x4a3226, 0, 1.27, -.02, .26, .14, .26, 'dome'),
-  ];
+  ], .9);
 }
 
 export function car(truck: boolean, color: number): Piece[] {
@@ -111,5 +113,5 @@ export function car(truck: boolean, color: number): Piece[] {
     parts.push(l(0xfff2c8, length / 2, .68, z * width * .32, .06, .16, .3));
     parts.push(l(0xff4a3a, -length / 2, .68, z * width * .34, .06, .14, .26));
   }
-  return parts;
+  return withContactShadow(parts, .75);
 }

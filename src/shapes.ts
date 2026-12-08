@@ -52,6 +52,7 @@ export const shapes = {
   ring: new T.TorusGeometry(.39, .11, 6, 24).rotateX(-Math.PI / 2),
   arc: new T.TorusGeometry(.43, .07, 6, 16, Math.PI).translate(0, -.25, 0).scale(1, 2, 1 / .14),
   sphere: new T.SphereGeometry(.5, 14, 9),
+  bead: new T.IcosahedronGeometry(.5, 1),
   dome: new T.SphereGeometry(.5, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1).translate(0, -.5, 0),
   bowl: new T.SphereGeometry(.5, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 2, 1).translate(0, .5, 0),
   capsule: new T.CapsuleGeometry(.5, 2, 3, 8).scale(1, 1 / 3, 1),
@@ -59,18 +60,45 @@ export const shapes = {
   sail: new T.CylinderGeometry(1, 1, 1, 10, 1, true, -.55, 1.1).translate(0, 0, -.93),
   spindle: lathe(Array.from({ length: 11 }, (_, i) => [.5 * Math.sin(Math.PI * i / 10) ** .7, i / 10 - .5] as [number, number]), 10),
   vase: lathe([[0, -.5], [.3, -.5], [.46, -.3], [.5, -.12], [.42, .1], [.2, .26], [.16, .4], [.26, .5], [.2, .5]]),
+  blob: new T.CircleGeometry(.5, 28).rotateX(-Math.PI / 2),
   barrel: lathe([[0, -.5], [.4, -.5], [.47, -.3], [.5, 0], [.47, .3], [.4, .5], [0, .5]]),
 } satisfies Record<string, T.BufferGeometry>;
 shapes.crystal.computeVertexNormals();
 
 export type Shape = keyof typeof shapes;
-export type Finish = 'matte' | 'gloss' | 'glow';
-export const finishes: Finish[] = ['matte', 'gloss', 'glow'];
+export type Finish = 'matte' | 'gloss' | 'glow' | 'shade';
+export const finishes: Finish[] = ['matte', 'gloss', 'glow', 'shade'];
+
+/** Soft radial falloff for contact shadows, built without a canvas so it also works in tests. */
+function falloff() {
+  const size = 64, data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot(x - size / 2 + .5, y - size / 2 + .5) / (size / 2);
+    const v = Math.round(255 * Math.max(0, 1 - r) ** 1.6);
+    data.set([v, v, v, 255], (y * size + x) * 4);
+  }
+  const texture = new T.DataTexture(data, size, size);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Darkens the lower part of every piece a little, a cheap stand-in for ambient occlusion. */
+function occlusion<M extends T.MeshStandardMaterial>(material: M, strength: number) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying float vLift;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvLift = clamp(position.y + .5, 0.0, 1.0);');
+    shader.fragmentShader = 'varying float vLift;\n' + shader.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>\ndiffuseColor.rgb *= mix(${(1 - strength).toFixed(2)}, 1.04, smoothstep(0.0, 0.85, vLift));`);
+  };
+  material.customProgramCacheKey = () => `occlusion-${strength}`;
+  return material;
+}
 
 export function materials() {
   return {
-    matte: new T.MeshStandardMaterial({ roughness: .78, side: T.DoubleSide }),
-    gloss: new T.MeshStandardMaterial({ roughness: .22, metalness: .12, side: T.DoubleSide }),
-    glow: new T.MeshBasicMaterial({ side: T.DoubleSide }),
+    matte: occlusion(new T.MeshStandardMaterial({ roughness: .74, side: T.DoubleSide }), .22),
+    gloss: occlusion(new T.MeshStandardMaterial({ roughness: .2, metalness: .15, side: T.DoubleSide, envMapIntensity: 1.6 }), .15),
+    glow: new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }),
+    shade: new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false, alphaMap: falloff() }),
   } satisfies Record<Finish, T.Material>;
 }

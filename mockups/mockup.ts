@@ -7,6 +7,7 @@ import { landscapes as oldLandscapes } from './legacy/landscapes.ts';
 import { model as oldModel } from './legacy/world-models.ts';
 import * as oldHarbor from './legacy/harbor.ts';
 import { legacyShapes } from './legacy/shapes.ts';
+import { applyLook } from '../src/look.ts';
 
 type Any = { shape: string; color: number; x: number; y: number; z: number; w: number; h: number; d: number;
   yaw: number; pitch: number; roll: number; finish?: string };
@@ -56,10 +57,13 @@ function buildGroup(pieces: Any[], legacy: boolean) {
     mesh.position.set(p.x, p.y, p.z);
     mesh.rotation.set(p.pitch, p.yaw, p.roll);
     mesh.scale.set(p.w, p.h, p.d);
-    mesh.castShadow = mesh.receiveShadow = !(p.finish === 'glow');
+    mesh.castShadow = mesh.receiveShadow = !(p.finish === 'glow' || p.finish === 'shade');
+    if (p.finish === 'shade') (material as T.MeshBasicMaterial).color.setHex(0);
     group.add(mesh);
   }
-  const box = new T.Box3().setFromObject(group);
+  const box = new T.Box3();
+  group.updateMatrixWorld(true);
+  for (const child of group.children) if ((child as T.Mesh).geometry !== shapes.blob) box.expandByObject(child);
   const size = box.getSize(new T.Vector3());
   const scale = 2 / Math.max(size.x, size.z, size.y * .9);
   group.scale.setScalar(scale);
@@ -69,14 +73,19 @@ function buildGroup(pieces: Any[], legacy: boolean) {
   return { wrap, height: size.y * scale };
 }
 
-function scene(sky: number, ground: number) {
+const newLook = new T.Scene();
+applyLook(renderer, newLook, true);
+const environment = newLook.environment;
+function scene(sky: number, ground: number, modern: boolean) {
   const s = new T.Scene();
+  if (modern) { s.environment = environment; s.environmentIntensity = .38; }
   s.background = new T.Color(sky).lerp(new T.Color(0xffffff), .25);
-  s.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, 1.35));
+  s.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, modern ? 1.15 : 1.35));
   const sun = new T.DirectionalLight(0xffebce, 2.35);
   sun.position.set(-4.5, 8.5, 3.5);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = modern ? 3 : 1;
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 30 });
   sun.shadow.normalBias = .02;
   const fill = new T.DirectionalLight(0xa3c8ff, .65);
@@ -106,14 +115,15 @@ turn.addEventListener('input', () => draw());
 game.addEventListener('change', () => draw());
 
 let built: { item: Item; before: ReturnType<typeof buildGroup>; after: ReturnType<typeof buildGroup>; canvases: HTMLCanvasElement[] }[] = [];
-let stage: T.Scene;
+let stage: T.Scene, oldStage: T.Scene;
 
 function show() {
   const world = landscapes.find(w => w.id === current)!;
   document.querySelectorAll<HTMLButtonElement>('.w').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === current)));
   document.getElementById('title')!.textContent = `${world.name} · ${world.group}`;
   document.getElementById('desc')!.textContent = world.description;
-  stage = scene(world.sky, world.ground);
+  stage = scene(world.sky, world.ground, true);
+  oldStage = scene(world.sky, world.ground, false);
   const grid = document.getElementById('grid')!;
   grid.innerHTML = '';
   let partsBefore = 0, partsAfter = 0;
@@ -137,16 +147,19 @@ function draw() {
   for (const entry of built) {
     for (const [i, version] of [entry.before, entry.after].entries()) {
       version.wrap.rotation.y = angle;
-      stage.add(version.wrap);
+      const target = i === 0 ? oldStage : stage;
+      renderer.toneMapping = i === 0 ? T.NoToneMapping : T.NeutralToneMapping;
+      renderer.shadowMap.type = i === 0 ? T.PCFShadowMap : T.PCFSoftShadowMap;
+      target.add(version.wrap);
       const h = Math.max(version.height, 1);
       const elev = game.checked ? 1.0 : .5;
       const dist = 3.4 + h * .55;
       camera.position.set(Math.sin(.6) * dist * Math.cos(elev), h * .45 + Math.sin(elev) * dist, Math.cos(.6) * dist * Math.cos(elev));
       camera.lookAt(0, h * .42, 0);
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(stage, camera);
+      renderer.render(target, camera);
       entry.canvases[i].getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-      stage.remove(version.wrap);
+      target.remove(version.wrap);
     }
   }
 }

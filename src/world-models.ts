@@ -202,6 +202,111 @@ function bug(head: number, body: number, legs: number, wide: boolean, extras: Pi
   ];
 }
 
+
+// ---------- Charm: small friendly details shared by all worlds ----------
+type Spot = [x: number, y: number, z: number];
+const at = (parts: Piece[], [x, y, z]: Spot, k = 1, yaw = 0) => parts.map(p => {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { ...p, x: x + (p.x * c + p.z * s) * k, y: y + p.y * k, z: z + (-p.x * s + p.z * c) * k, w: p.w * k, h: p.h * k, d: p.d * k, yaw: p.yaw + yaw };
+});
+/** Two friendly eyes looking along +x. */
+function eyes(x: number, y: number, z: number, size: number, gap = size * 1.1) {
+  return [-1, 1].flatMap(sz => [
+    g(white, x, y, z + sz * gap / 2, size * .7, size, size, 'sphere'),
+    g(ink, x + size * .28, y, z + sz * gap / 2, size * .3, size * .55, size * .55, 'sphere'),
+    l(white, x + size * .4, y + size * .14, z + sz * gap / 2 - size * .08, size * .1, size * .14, size * .14, 'sphere'),
+  ]);
+}
+function tuft(colors: number[], spots: [number, number][], y = 0, s = .09) {
+  return spots.flatMap(([x, z], i) => [
+    m(i % 2 ? leaf2 : leaf1, x, y + s * .5, z, .02, s, .02, 'pole'),
+    m(colors[i % colors.length], x, y + s * 1.05, z, s * .7, s * .5, s * .7, 'sphere'),
+    l(0xfff2a8, x, y + s * 1.25, z, s * .22, s * .15, s * .22, 'sphere'),
+  ]);
+}
+function puff(x: number, y: number, z: number, s: number, color = 0xf4f1ea) {
+  return [[0, 0, 0, 1], [.5, .15, .1, .75], [-.45, .1, -.1, .7], [.1, .45, 0, .65]].map(([dx, dy, dz, k]) =>
+    m(color, x + dx * s, y + dy * s, z + dz * s, s * k, s * k * .85, s * k, 'leafy'));
+}
+function bird(color: number, belly = white) {
+  return [
+    m(color, 0, .1, 0, .22, .16, .14, 'sphere'), m(belly, .04, .08, 0, .14, .1, .12, 'sphere'),
+    m(color, .11, .18, 0, .12, .12, .12, 'sphere'), m(0xffa21a, .19, .18, 0, .07, .03, .03, 'cone', 0, 0, -Math.PI / 2),
+    m(ink, .14, .2, .045, .025, .025, .02, 'sphere'), m(ink, .14, .2, -.045, .025, .025, .02, 'sphere'),
+    m(shade(color, .8), -.13, .13, 0, .1, .03, .08, 'box', 0, 0, .4),
+  ];
+}
+function heart(color: number, x: number, y: number, z: number, s: number, yaw = 0) {
+  return [
+    ...[-1, 1].map(k => m(color, x + Math.cos(yaw) * k * s * .22, y + s * .12, z - Math.sin(yaw) * k * s * .22, s * .5, s * .5, s * .18, 'sphere', yaw)),
+    m(color, x, y - s * .16, z, s * .6, s * .6, s * .16, 'pyramid', yaw, 0, Math.PI),
+  ];
+}
+function bunting(colors: number[], from: Spot, to: Spot, count: number, sag = .08) {
+  const out: Piece[] = [];
+  const dx = to[0] - from[0], dz = to[2] - from[2], yaw = Math.atan2(-dz, dx);
+  for (let i = 0; i <= count; i++) {
+    const t = i / count, drop = Math.sin(Math.PI * t) * sag;
+    out.push(m(colors[i % colors.length], from[0] + dx * t, from[1] + (to[1] - from[1]) * t - drop - .035, from[2] + dz * t, .06, .07, .012, 'pyramid', yaw, 0, Math.PI));
+  }
+  out.push(m(ink, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - sag * .6, (from[2] + to[2]) / 2, Math.hypot(dx, dz), .006, .006, 'box', yaw));
+  return out;
+}
+function lights(color: number, from: Spot, to: Spot, count: number, sag = .06) {
+  return range(count + 1).map(i => {
+    const t = i / count;
+    return l(color, from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - Math.sin(Math.PI * t) * sag, from[2] + (to[2] - from[2]) * t, .045, .055, .045, 'sphere');
+  });
+}
+function snowman() {
+  return [
+    m(snow, 0, .14, 0, .28, .26, .28, 'sphere'), m(snow, 0, .36, 0, .2, .19, .2, 'sphere'), m(snow, 0, .52, 0, .15, .14, .15, 'sphere'),
+    m(0xff7a1a, .09, .52, 0, .025, .08, .025, 'cone', 0, 0, -Math.PI / 2), ...eyes(.06, .55, 0, .025, .05),
+    m(red, 0, .45, 0, .17, .04, .17, 'ring'), m(ink, 0, .62, 0, .13, .03, .13, 'pole'), m(ink, 0, .67, 0, .08, .08, .08, 'pole'),
+    ...[-1, 1].map(k => m(darkWood, 0, .38, k * .14, .015, .18, .015, 'pole', 0, k * .9, 0)),
+  ];
+}
+function frog(color = 0x6fcf4a) {
+  return [
+    g(color, 0, .08, 0, .22, .14, .2, 'sphere'), g(shade(color, 1.2), .03, .06, 0, .14, .08, .16, 'sphere'),
+    ...[-1, 1].flatMap(k => [g(color, .07, .16, k * .055, .07, .07, .07, 'sphere'), g(ink, .095, .17, k * .055, .03, .035, .035, 'sphere')]),
+    m(0xd84a6a, .11, .09, 0, .02, .01, .08),
+  ];
+}
+function fish(body: number, stripe = white) {
+  return [
+    g(body, 0, 0, 0, .3, .16, .1, 'spindle', 0, 0, Math.PI / 2),
+    m(stripe, .04, 0, 0, .03, .15, .105), m(stripe, -.06, 0, 0, .025, .12, .105),
+    g(body, -.17, 0, 0, .1, .12, .02, 'pyramid', 0, 0, Math.PI / 2), g(ink, .1, .02, .045, .025, .025, .02, 'sphere'), g(ink, .1, .02, -.045, .025, .025, .02, 'sphere'),
+  ];
+}
+function mushroom(cap: number) {
+  return [m(ivory, 0, .05, 0, .04, .1, .04, 'pole'), g(cap, 0, .1, 0, .12, .07, .12, 'dome'), ...range(3).map(i => m(white, Math.cos(i * 2) * .035, .125, Math.sin(i * 2) * .035, .02, .012, .02, 'sphere'))];
+}
+function butterfly(color: number) {
+  return [m(ink, 0, 0, 0, .02, .1, .02, 'capsule', 0, 0, Math.PI / 2), ...[-1, 1].flatMap(k => [
+    m(color, .01, .02, k * .05, .07, .015, .08, 'sphere', 0, k * .4, 0), m(shade(color, 1.2), -.04, .01, k * .04, .05, .012, .06, 'sphere', 0, k * .4, 0)])];
+}
+function lantern(color: number) {
+  return [m(ink, 0, .12, 0, .01, .08, .01), l(color, 0, .05, 0, .07, .1, .07, 'barrel'), m(ink, 0, .105, 0, .05, .01, .05, 'pole')];
+}
+function cat(color = 0xf2a14a) {
+  return [
+    m(color, 0, .08, 0, .18, .13, .11, 'sphere'), m(color, .08, .17, 0, .11, .1, .1, 'sphere'),
+    ...[-1, 1].map(k => m(color, .08, .23, k * .03, .035, .05, .03, 'pyramid')),
+    m(ink, .135, .18, .022, .015, .02, .015, 'sphere'), m(ink, .135, .18, -.022, .015, .02, .015, 'sphere'),
+    m(color, -.1, .14, 0, .025, .16, .025, 'capsule', 0, 0, .5),
+  ];
+}
+function teddy(color = 0xb87a45) {
+  return [
+    m(color, 0, .14, 0, .2, .22, .16, 'sphere'), m(color, 0, .32, 0, .16, .15, .15, 'sphere'), m(shade(color, 1.3), .06, .3, 0, .06, .05, .07, 'sphere'),
+    m(ink, .09, .31, 0, .02, .02, .025, 'sphere'), ...[-1, 1].flatMap(k => [m(color, 0, .4, k * .06, .06, .06, .03, 'sphere'), m(ink, .065, .35, k * .035, .015, .018, .015, 'sphere'),
+      m(color, .02, .06, k * .07, .08, .07, .08, 'sphere'), m(color, .03, .18, k * .1, .06, .1, .06, 'capsule', 0, k * .5, 0)]),
+    m(red, .02, .24, 0, .14, .03, .14, 'ring'),
+  ];
+}
+
 type Build = (a: number, b: number) => Piece[];
 const catalog: Record<string, Build> = {
   // ---------- Alpental ----------
@@ -1040,10 +1145,145 @@ const catalog: Record<string, Build> = {
   ],
 };
 
+/** Adds a soft dark disc under a model so it sits on the ground instead of floating. */
+export function withContactShadow(pieces: Piece[], spread = 1.25) {
+  let ext = 0;
+  for (const p of pieces) if (p.shape === 'sphere' && Math.max(p.w, p.h, p.d) < .15) p.shape = 'bead';
+  for (const p of pieces) ext = Math.max(ext, Math.abs(p.x) + Math.max(p.w, p.d) / 2, Math.abs(p.z) + Math.max(p.w, p.d) / 2);
+  return [...pieces, piece(0x000000, 0, .012, 0, ext * 2 * spread, 1, ext * 2 * spread, 'blob', 0, 0, 0, 'shade')];
+}
+
+
+const pastel = [0xff8fb1, 0xffd23a, 0x7fd0ff, 0xb59cff, 0x8fe07a];
+const charm: Record<string, Build> = {
+  stone: () => [...tuft([white, 0xffe680], [[.15, .35], [-.2, .3], [.35, -.15]], .02, .1), ...at(mushroom(red), [-.6, 0, .2], 1.2)],
+  sapling: () => [...at(mushroom(red), [.35, 0, .35]), ...at(mushroom(0xf2a14a), [-.3, 0, .4], .8), ...tuft([0xff8fb1, white], [[.5, -.2], [-.45, 0]], 0, .09)],
+  fir: () => [...range(4).map(i => m(0x8a5a2e, Math.cos(i * 1.7) * .32, .5 + i * .2, Math.sin(i * 1.7) * .32, .06, .09, .06, 'sphere')), ...at(bird(red), [.15, .95, .25], .8, 1)],
+  chalet: () => [...puff(.42, 1.55, -.15, .14), ...[-.3, .3].flatMap(x => heart(red, x, .7, .735, .1)),
+    ...range(6).map(i => m(i % 2 ? 0x8a5a36 : 0x9c6a3c, -.75, .06 + Math.floor(i / 3) * .1, -.2 + (i % 3) * .12, .1, .1, .1, 'pole', 0, Math.PI / 2, 0)), ...at(cat(), [.55, .28, .65], .9, -.5)],
+  ridge: () => [...tuft([0xb59cff, white, 0xffe680], [[-.6, .5], [.4, .5], [.8, .1], [-.2, -.55]], .05, .1), ...at(bird(0x5a8ad8), [.1, 1.0, 0], 1)],
+  peak: () => [m(darkWood, .02, 2.2, 0, .02, .3, .02, 'pole'), m(red, .1, 2.3, 0, .16, .1, .01), ...puff(.6, 1.6, .3, .18, white)],
+  jar: () => [...tuft([0xff8fb1, 0xffd23a, white], [[0, 0], [.08, .05], [-.07, .04]], .95, .12)],
+  palm: () => [...at(bird(0x2fb06a, 0xffd23a), [.36, 1.6, 0], 1, Math.PI)],
+  mound: () => [g(0x5aa646, -.2, .78, .1, .12, .35, .12, 'capsule'), g(0x5aa646, -.12, .8, .1, .06, .16, .06, 'capsule', 0, 0, -.8), m(0xff6fa0, -.2, .98, .1, .07, .05, .07, 'sphere')],
+  adobe: a => [...lights(warmLight, [-.62, 1.0, .5], [.62, .8, .5], 7), m(0x2c6f9e, .2, .26, .52, .2, .38, .02), m(a, .2, .5, .6, .4, .03, .2, 'box', 0, -.4, 0), ...at(cat(0x8a8a8a), [-.3, .7, .45], .9)],
+  seed: () => [...at(frog(), [.3, .25, .3], 1.2, .5)],
+  leaf: () => [...at(frog(), [.25, .25, .05], 1.6, 2.5), ...at(butterfly(0xff8a3d), [-.5, .45, -.2], 1.5)],
+  'palm-amazon': () => [...at(bird(red, 0xffd23a), [.12, 1.55, .2], 1.1, 2), ...at(butterfly(0x4fa8ff), [-.5, .5, .3], 1.4)],
+  stilt: () => [...range(3).map(i => lantern(warmLight).map(p => ({ ...p, x: p.x - .5 + i * .5, y: p.y + .95, z: p.z + .62 }))).flat(),
+    ...tuft([0xff8fb1, 0xffd23a], [[.55, .55], [-.6, .5]], .65, .1), m(white, .7, .95, -.3, .15, .12, .01), m(0x7fd0ff, .85, .95, -.3, .12, .14, .01)],
+  grove: () => [...tuft(pastel, [[.2, .7], [-.4, .6], [.7, -.2], [-.75, -.1], [0, -.6]], 0, .14), ...at(butterfly(0xb59cff), [.3, .7, .5], 1.5), ...at(bird(0x4fa8ff), [-.6, 1.05, .4], .9)],
+  banyan: () => [m(plank, .35, 1.1, .1, .5, .04, .45), m(lightWood, .35, 1.25, .1, .36, .26, .3, 'rbox'), m(red, .35, 1.43, .1, .44, .14, .38, 'pyramid'),
+    ...lights(warmLight, [-.6, 1.1, .5], [.6, 1.15, .55], 8, .12), m(darkWood, .55, .6, .25, .02, 1.0, .02, 'pole')],
+  shard: () => [l(white, .15, .75, .05, .05, .12, .05, 'gem'), l(white, -.25, .5, .1, .04, .09, .04, 'gem')],
+  iceblock: () => [...at(snowman(), [.55, 0, -.35], 1.0, .6)],
+  floe: () => [...eyes(-.76, .38, .3, .04, .06).map(p => ({ ...p })), m(ink, -.8, .33, .3, .03, .02, .03, 'sphere'), ...at(fish(0xff8a3d), [.3, .2, .45], 1, 1)],
+  polarhut: () => [...at(snowman(), [.65, .08, .45], .9, -.7), ...puff(.5, 1.25, -.2, .1)],
+  iceberg: () => [...at(snowman(), [-.1, 1.42, 0], .7, .3), l(white, .5, .9, .3, .05, .1, .05, 'gem')],
+  station: a => [...bunting([red, a, 0xffd23a, 0x4fa8ff], [-.6, 1.0, .37], [.45, 1.25, -.15], 8), ...at(snowman(), [-.3, .05, .65], .8)],
+  lavastone: () => [...puff(0, .7, 0, .14, 0xc9c4cf), l(0xffc04a, .3, .52, .2, .04, .04, .04, 'sphere')],
+  'crystal-volcano': () => [l(white, .35, .9, .2, .05, .1, .05, 'gem'), l(white, -.3, .75, 0, .04, .08, .04, 'gem')],
+  basalt: () => [...range(5).map(i => m(i % 2 ? leaf1 : leaf2, -.5 + i * .25, .06, .55 - (i % 2) * .1, .14, .08, .14, 'leafy')), ...tuft([0xff8a3d], [[.6, .55]], 0, .12)],
+  'ridge-volcano': () => [...puff(.1, 1.2, 0, .18, 0xc9c4cf)],
+  'side-cone': () => [...range(4).map(i => m(i % 2 ? leaf1 : leaf2, Math.cos(i * 1.6) * .9, .06, Math.sin(i * 1.6) * .8, .2, .1, .2, 'leafy'))],
+  volcano: () => [...range(5).map(i => m(i % 2 ? leaf1 : leaf2, Math.cos(i * 1.3 + .3) * 1.0, .07, Math.sin(i * 1.3 + .3) * .95, .22, .12, .22, 'leafy')), ...at(bird(white, white), [.5, 2.3, .2], 1.2, 1)],
+  crate: () => [m(white, -.2, .4, .435, .3, .2, .01), heart(red, -.2, .42, .44, .12)].flat(),
+  buoy: () => [...at(bird(white, white), [.12, 1.05, 0], 1, .3)],
+  container: () => [...at(bird(white, white), [.2, 1.0, 0], 1.1, 2)],
+  crane: () => [...bunting([red, 0xffd23a, 0x4fa8ff], [-.45, 1.32, .4], [.45, 1.32, .4], 6)],
+  coaster: () => [g(red, .05, .62, .32, .14, .14, .03, 'ring', 0, Math.PI / 2, 0), ...lights(warmLight, [-.72, 1.0, 0], [.45, 1.0, 0], 6)],
+  cargo: () => [...bunting([red, 0xffd23a, 0x4fa8ff, white], [-.75, 1.27, 0], [.9, .85, 0], 10), ...at(bird(white, white), [-.6, 1.12, .1], .9)],
+  barrel: () => [m(0xf2e6c8, 0, 1.08, 0, .06, .14, .06, 'pole'), l(0xffc04a, 0, 1.18, 0, .05, .08, .05, 'sphere')],
+  chest: () => [...at(bird(red, 0x2fd06a), [.2, .9, 0], 1.3, 1)],
+  'palm-pirate': () => [m(ink, .05, .8, 0, .02, .02, .02), ...chest(0x7a4a26, gold, false).map(p => ({ ...p, x: p.x * .22 + .4, y: p.y * .22 + .1, z: p.z * .22 + .3, w: p.w * .22, h: p.h * .22, d: p.d * .22 }))],
+  dinghy: () => [...lantern(warmLight).map(p => ({ ...p, x: p.x - .6, y: p.y + .4 }))],
+  sloop: () => [...bunting([red, 0xffd23a, white], [.05, 1.45, 0], [1.3, .6, 0], 7), ...at(bird(red, 0x2fd06a), [-.8, .45, 0], 1.2)],
+  galleon: () => [...bunting([red, 0xffd23a, white, 0x2fd06a], [-.3, 1.55, 0], [.35, 1.35, 0], 6), ...bunting([red, 0xffd23a, white], [.35, 1.35, 0], [1.45, .7, 0], 6), ...at(bird(red, 0x2fd06a), [-.72, .95, .2], 1.2)],
+  shell: () => [...at(fish(0xffd23a, 0x4fa8ff), [-.4, .4, -.2], 1.2, .5)],
+  coral: () => [...at(fish(0xff7a1a), [.45, .75, .2], 1.4, -.4), ...at(fish(0xff7a1a), [-.35, .55, -.3], 1.1, 2)],
+  fan: () => [...at(fish(0x4fa8ff, 0xffd23a), [-.5, .8, .3], 1.4), ...at(fish(0xff7a1a), [.5, .35, -.2], 1.1, 2.5)],
+  colony: () => [m(0xff6fa0, -.4, .2, .7, .18, .1, .18, 'dome'), ...range(6).map(i => m(0xff9fc0, -.4 + Math.cos(i) * .08, .28, .7 + Math.sin(i) * .08, .02, .1, .02, 'capsule'))],
+  'reef-arch': () => [...at(fish(0xff7a1a), [0, .6, .5], 1.4, .2), ...at(fish(0xffd23a, 0x4fa8ff), [.3, 1.3, -.2], 1.1, 2)],
+  wreck: () => [...at(fish(0xff7a1a), [-.3, .9, .4], 1.3), ...at(fish(0x4fa8ff, 0xffd23a), [.6, .6, -.4], 1.1, 2.4), g(0xb59cff, .2, .25, .55, .2, .15, .2, 'sphere'), ...range(4).map(i => m(0xb59cff, .2 + Math.cos(i * 1.6) * .14, .12, .55 + Math.sin(i * 1.6) * .14, .03, .2, .03, 'capsule', 0, Math.sin(i * 1.6), Math.cos(i * 1.6)))],
+  mooring: () => [...at(bird(white, white), [.1, 1.2, .15], 1, 1)],
+  vase: () => [...at(butterfly(0xffd23a), [.3, 1.25, .1], 1.4)],
+  gondola: () => [...tuft([red, 0xffd23a, white], [[.7, 0], [.62, .05]], .28, .1), l(warmLight, .9, .62, 0, .07, .09, .07, 'barrel')],
+  bridge: () => [...range(10).map(i => g(pastel[i % 5], -.5 + i * .11, .68 + Math.sin(i) * .02, .385, .03, .04, .02, 'rbox'))],
+  house: () => [...[-.55, 0, .55].flatMap(x => [-.12, .12].map(dx => m(0x3c8a6a, x + dx + (dx > 0 ? .06 : -.06), .65, .41, .03, .2, .01))),
+    m(ink, -.3, .82, .45, .6, .005, .005), ...[0xff8fb1, white, 0x7fd0ff, 0xffd23a].map((c, i) => m(c, -.52 + i * .14, .76, .45, .08, .1, .01)), ...at(cat(0x444444), [.55, .92, .43], .8, -Math.PI / 2)],
+  palazzo: a => [...bunting([red, white, 0x3c8a6a, a], [-.9, 1.35, .55], [.9, 1.35, .55], 12), ...tuft([red, 0xff8fb1], range(6).map(i => [-.75 + i * .3, .58]), .86, .06)],
+  'jar-egypt': () => [...tuft([0x4fa8ff, white], [[0, 0], [.07, .04]], .95, .14)],
+  'palm-egypt': () => [...at(bird(0x4fa8ff, white), [-.3, .08, .4], 1.2, .5)],
+  'obelisk-small': () => [...tuft([0x4fa8ff, white], [[.3, .3], [-.3, .25]], .05, .12)],
+  temple: () => [...range(2).map(i => m(0x4fa8ff, -.12 + i * .24, .06, .75, .2, .02, .3)), ...tuft([0x4fa8ff, white, 0xffd23a], [[.75, .5], [-.75, .5], [.85, -.4]], .1, .14)],
+  obelisk: () => [...at(cat(0x3a3530), [.3, .3, .45], 1.2, -.6)],
+  pyramid: () => [...at(camel(0xc98a4a), [.9, 0, 1.05], .3, -.4), ...at(camel(0xb87a40), [.55, 0, 1.25], .28, -.4)],
+  amphora: () => [m(0x6a8a3a, 0, 1.33, 0, .02, .3, .02, 'pole', 0, 0, .3), ...range(5).map(i => m(0x7fa04a, .04 + i * .02, 1.25 + i * .05, (i % 2 - .5) * .06, .07, .03, .04, 'spindle', 0, 0, Math.PI / 2))],
+  column: () => [...range(8).map(i => m(i % 2 ? leaf1 : leaf2, Math.cos(i * 1.4) * .2, .3 + i * .13, Math.sin(i * 1.4) * .2, .12, .08, .12, 'leafy')), ...at(bird(0x8a8a9a, white), [0, 1.65, 0], 1)],
+  'small-arch': () => [...range(6).map(i => m(i % 2 ? leaf1 : leaf2, -.6 + Math.sin(i) * .05, .2 + i * .15, .25, .12, .1, .1, 'leafy')), ...tuft([red, white], [[.6, .4], [-.3, .4]], 0, .12)],
+  'temple-rome': () => [...range(5).map(i => m(leaf1, -.6 + i * .3, 1.18, .65, .1, .05, .04, 'spindle', 0, 0, Math.PI / 2)), ...at(cat(0xf2e6c8), [.5, .3, .6], 1, -.4)],
+  triumph: () => [...[-1, 1].flatMap(k => [m(red, k * .62, .95, .32, .18, .5, .01), m(gold, k * .62, 1.0, .325, .08, .08, .01, 'sphere')])],
+  arena: () => [...range(6).map(i => person([red, 0x4fa8ff, 0xffd23a][i % 3]).map(p => ({ ...p, x: p.x * .12 + Math.cos(i) * .3, y: p.y * .12 + .09, z: p.z * .12 + Math.sin(i) * .25, w: p.w * .12, h: p.h * .12, d: p.d * .12 }))).flat()],
+  'chest-castle': () => [...at(cat(0x444444), [.2, .9, 0], 1.3, .4)],
+  hut: () => [...puff(.42, 1.75, -.2, .1), ...tuft([0xff8fb1, 0xffd23a, white, 0xb59cff], [[-.55, .7], [-.35, .72], [.1, .7], [.3, .72], [.55, .68]], 0, .12), ...at(cat(0xf2a14a), [-.7, .02, .5], 1.1, .4)],
+  'tower-castle': a => [...bunting([a, 0xffd23a, white], [0, 2.45, 0], [.8, .2, .6], 8, .12)],
+  gatehouse: a => [...bunting([a, 0xffd23a, white, 0x4fa8ff], [-.65, 2.2, .1], [.65, 2.2, .1], 10, .2), ...tuft([red, white], [[-.4, .8], [.4, .8]], 0, .12)],
+  keep: a => [...bunting([a, 0xffd23a, white], [-.6, 2.85, .55], [0, 3.15, 0], 6, .08), ...bunting([a, 0xffd23a, white], [0, 3.15, 0], [.6, 2.85, .55], 6, .08)],
+  'jar-bazaar': () => [...at(cat(0xf2a14a), [-.5, .4, .3], 1.2, 2.5)],
+  cloth: () => [...at(cat(0x444444), [.1, .6, .16], 1.2, 1.2)],
+  table: () => [g(0xfff2c8, .1, .52, .3, .12, .06, .12, 'pole'), m(0x8a4a2a, .1, .55, .3, .1, .02, .1, 'pole')],
+  stall: a => [...lights(warmLight, [-.65, 1.2, .62], [.65, 1.2, .62], 8, .05), m(a, -.85, .35, .2, .3, .02, .5)],
+  'market-gate': () => [...lights(warmLight, [-.65, 1.35, .3], [.65, 1.35, .3], 10, .08), ...at(cat(0xf2a14a), [.3, 0, .45], 1.2)],
+  caravan: () => [...lights(warmLight, [-.9, .75, .82], [.9, .75, .82], 12, .06), ...at(camel(0xc98a4a), [.6, 0, 1.05], .3, Math.PI), ...at(camel(0xb87a40), [-.6, 0, 1.05], .28, 0)],
+  'seed-ants': () => [...at(mushroom(red), [-.45, 0, -.2], 1.4)],
+  ant: () => [...eyes(.5, .44, 0, .09, .16)],
+  soldier: () => [...eyes(.58, .5, 0, .1, .2).map(p => p), m(ink, .55, .62, 0, .03, .12, .22, 'box', 0, 0, .3)],
+  'leaf-ants': () => [...at(bug(0x6b2a1a, 0x8a3520, ink, false, eyes(.5, .44, 0, .09, .16)), [-.2, .25, .1], .3, .5)],
+  root: () => [...at(mushroom(red), [.4, .05, .3], 1.5), ...at(mushroom(0xf2a14a), [.55, .05, .2], 1.1), ...tuft([white, 0xffe680], [[-.3, .5], [.0, -.5]], 0, .1)],
+  nest: () => [m(0xd9a04a, .5, .25, .65, .22, .02, .18, 'pole'), ...tuft([white, 0xffe680], [[-.7, .5], [.7, -.3]], 0, .12)],
+  drop: () => [m(ink, .2, .42, .2, .04, .04, .03, 'sphere'), m(ink, .08, .42, .26, .04, .04, .03, 'sphere'), m(0xff8fb1, .26, .35, .16, .05, .03, .02, 'sphere'), m(0xff8fb1, .02, .35, .3, .05, .03, .02, 'sphere')],
+  acorn: () => [...eyes(.28, .45, 0, .07, .14), m(0xff8fb1, .3, .36, .14, .05, .03, .03, 'sphere'), m(0xff8fb1, .3, .36, -.14, .05, .03, .03, 'sphere')],
+  beetle: () => [...eyes(.52, .45, 0, .07, .14)],
+  'leaf-garden': () => [...at(bug(ink, 0xd8302a, ink, true, eyes(.52, .45, 0, .07, .14)), [.4, .22, .1], .3, 2.6)],
+  flower: () => [...at(butterfly(0x4fa8ff), [.4, 1.3, .3], 1.6, .4)],
+  bloom: () => [...at(butterfly(0xffd23a), [-.6, 1.4, .3], 1.8, .4), ...at(butterfly(0xb59cff), [.5, .7, -.5], 1.4, 2)],
+  block: () => [...at(teddy(), [-.5, 0, .3], 1.3, .6)],
+  toy: () => [m(red, .05, .82, .121, .08, .02, .01, 'box'), m(0xff8fb1, .09, .86, .1, .04, .03, .02, 'sphere'), m(0xff8fb1, -.09, .86, .1, .04, .03, .02, 'sphere')],
+  'toy-train': () => [...puff(.45, 1.2, 0, .12, white), ...at(teddy(), [-.45, .92, 0], .9, 0)],
+  brick: () => [...at(teddy(0xd8a060), [-.6, .4, .15], 1.0, .5)],
+  'toy-tower': () => [...at(teddy(), [.55, 0, .3], 1.3, -.5)],
+  'brick-castle': () => [...bunting([red, 0xffd23a, 0x4fa8ff, white], [-.8, 1.65, .6], [0, 2.2, -.1], 6, .1), ...bunting([red, 0xffd23a, 0x4fa8ff, white], [0, 2.2, -.1], [.8, 1.65, .6], 6, .1), ...at(teddy(), [.35, .06, .8], 1.0, -.4)],
+  'stone-mars': () => [l(0x8fe07a, .2, .62, .1, .05, .08, .05, 'gem')],
+  beacon: a => [l(a, 0, 1.08, 0, .3, .02, .3, 'ring')],
+  solar: () => [...at(bug(white, 0xcfd6dc, steel, true, eyes(.52, .45, 0, .08, .16)), [.6, 0, .55], .35, 2.4)],
+  rover: a => [l(a, .52, 1.24, .19, .025, .035, .03, 'sphere'), l(a, .52, 1.24, .11, .025, .035, .03, 'sphere'), ...bunting([red, 0xffd23a, 0x4fa8ff], [-.4, 1.05, -.2], [.4, 1.2, .15], 5)],
+  lab: () => [...range(4).map(i => m(i % 2 ? leaf1 : leaf2, -.5 + i * .3, .98, .2, .12, .12, .12, 'leafy')), ...tuft([0xff8fb1, 0xffd23a], [[-.35, .2], [.25, .2]], .95, .1)],
+  'mars-dome': () => [...tuft([0xff8fb1, 0xffd23a, white], [[-.3, .3], [.3, -.2], [0, .45], [.4, .3]], .2, .14)],
+  'beacon-space': a => [l(a, 0, .9, 0, .6, .02, .6, 'ring')],
+  'solar-space': () => [...eyes(.16, .55, 0, .06, .12)],
+  drone: () => [...eyes(.28, .53, 0, .07, .16)],
+  dock: () => [...bunting([red, 0xffd23a, 0x4fa8ff], [-.6, .9, 0], [.6, .9, 0], 7)],
+  'ring-section': () => [...range(6).map(i => m(i % 2 ? leaf1 : leaf2, -.5 + i * .2, .68, -.55 + Math.abs(i - 2.5) * -.04, .12, .1, .12, 'leafy'))],
+  'station-core': a => [l(a, 0, 1.45, 0, .55, .02, .55, 'ring')],
+  lamp: () => [...at(cat(0x2a2a3a), [.15, .12, .1], 1.2, 1)],
+  sign: () => [...heart(0xff4fa0, 0, .9, .06, .2).map(p => ({ ...p, finish: 'glow' as const }))],
+  'drone-neon': () => [...eyes(.28, .52, 0, .07, .16)],
+  billboard: () => [...heart(0xff4fa0, -.35, 1.2, .07, .22).map(p => ({ ...p, finish: 'glow' as const })), ...at(cat(0x2a2a3a), [.4, .98, 0], 1.2, 1.4)],
+  'neon-tower': () => [...lights(0xff4fa0, [-.4, 1.95, .4], [.4, 1.95, .4], 6, .04)],
+  skyscraper: a => [...heart(a, 0, 2.2, .39, .25).map(p => ({ ...p, finish: 'glow' as const }))],
+  spore: () => [...eyes(.12, .6, 0, .06, .12)],
+  'shard-alien': a => [...at(bug(a, shade(a, .7), 0x6a4a9a, false, eyes(.5, .44, 0, .1, .18)), [.45, 0, .35], .3, 2)],
+  'crystal-alien': () => [...at(bug(0x9a6aff, 0x6a3aa0, 0x3a2a5a, true, eyes(.52, .45, 0, .1, .18)), [.5, .18, .4], .35, 2.4)],
+  'spore-flower': a => [...at(butterfly(a), [-.4, 1.1, .3], 1.8).map(p => ({ ...p, finish: 'glow' as const }))],
+  'crystal-group': () => [...range(5).map(i => l(white, Math.cos(i * 1.3) * .7, .8 + (i % 2) * .4, Math.sin(i * 1.3) * .5, .04, .08, .04, 'gem'))],
+  spires: a => [...at(spore(a), [.75, .2, .55], .6)],
+};
+function spore(a: number) { return catalog.spore(a, 0); }
+
 export const modelNames = Object.keys(catalog);
 
 export function model(name: string, a: number, b: number): Piece[] {
   const build = catalog[name];
   if (!build) throw new Error(`Unknown landscape model: ${name}`);
-  return build(a, b);
+  return withContactShadow([...build(a, b), ...(charm[name]?.(a, b) ?? [])]);
 }

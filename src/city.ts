@@ -47,6 +47,7 @@ function sizedParts(pieces: Piece[], footprint: number) {
   let radius = 0, floor = Infinity;
   const bounds = new T.Box3();
   for (const p of parts) {
+    if (p.shape === 'blob') continue;
     const geometry = shapes[p.shape];
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     bounds.copy(geometry.boundingBox!).applyMatrix4(p.local);
@@ -234,7 +235,7 @@ export class City {
     for (const object of objects) {
       const { x, z, tier, points, radius, yaw, pieces } = object;
       const prop = { x, z, tier, points, footprint:radius, angle:yaw, y:.083, parts:sizedParts(pieces, radius) };
-      const key = `${Math.floor(x / 60)},${Math.floor(z / 60)}`;
+      const key = `${Math.floor((x + 105) / 70)},${Math.floor((z + 105) / 70)}`;
       const chunk = chunks.get(key) ?? [];
       chunk.push(prop);
       chunks.set(key, chunk);
@@ -249,8 +250,8 @@ export class City {
       const entries = lot.flatMap(prop => prop.parts.filter(p => p.shape === shape && p.finish === finish));
       if (!entries.length) continue;
       const mesh = new T.InstancedMesh(shapes[shape], this.materials[finish], entries.length);
-      mesh.castShadow = shadows && finish !== 'glow';
-      mesh.receiveShadow = shadows;
+      mesh.castShadow = shadows && finish !== 'glow' && finish !== 'shade';
+      mesh.receiveShadow = shadows && finish !== 'shade';
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       const tint = new T.Color();
       entries.forEach((p, i) => {

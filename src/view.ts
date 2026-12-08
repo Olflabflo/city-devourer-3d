@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { applyLook } from './look.ts';
 
 const holeShader = new T.ShaderMaterial({
   uniforms: { time: { value: 0 }, boost: { value: 0 }, tint: { value: new T.Color(0xc2ff27) } },
@@ -45,16 +46,17 @@ export class View {
     this.renderer = new T.WebGLRenderer({ antialias: this.shadows, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.shadowMap.enabled = this.shadows;
-    this.renderer.shadowMap.type = T.PCFShadowMap;
+    applyLook(this.renderer, this.scene, this.shadows);
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new T.Color(0x9ac5c8);
     this.scene.fog = new T.Fog(0x9ac5c8, 90, 245);
-    this.scene.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, 1.35));
+    this.scene.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, 1.15));
     const light = new T.DirectionalLight(0xffebce, 2.35);
     light.position.set(-45, 85, 35);
     if (this.shadows) {
       light.castShadow = true;
-      light.shadow.mapSize.set(1024, 1024);
+      light.shadow.mapSize.set(2048, 2048);
+      light.shadow.radius = 3;
       light.shadow.camera.left = light.shadow.camera.bottom = -49;
       light.shadow.camera.right = light.shadow.camera.top = 49;
       light.shadow.camera.far = 210;
