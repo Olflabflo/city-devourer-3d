@@ -43,6 +43,16 @@ const layouts: Record<Exclude<Landscape['layout'], 'grid'>, Layout> = {
 
 export const mapScale = .8;
 const startZ = 11.25;
+const parkTrees: Record<Exclude<Landscape['id'], 'harbor'>, string> = {
+  alps:'fir', sahara:'palm', amazon:'palm', arctic:'fir', volcano:'fir', sail:'palm', cargo:'palm', pirate:'palm',
+  reef:'coral', venice:'planter', icebreaker:'fir', egypt:'palm', rome:'planter', greece:'planter', castle:'fir',
+  viking:'fir', bazaar:'palm', ants:'leaf', garden:'flower', picnic:'flower', bench:'planter', toys:'toy', desk:'planter',
+  moon:'planter', mars:'planter', ring:'planter', neon:'planter', alien:'flower', orbit:'planter',
+};
+const villageHouses: Partial<Record<Landscape['id'], string>> = {
+  volcano:'cabin', castle:'cabin', pirate:'cabin', sail:'cabin', cargo:'crane', venice:'palazzo', ants:'leaf', garden:'flower', toys:'tower', neon:'tower', alien:'flower',
+};
+const castles = new Set<string>(['alps', 'castle', 'bazaar']);
 export const spawn = [0, startZ * mapScale] as const;
 export type Patrol = { x: number; z: number; rx: number; rz: number; speed: number; phase: number; stride?: boolean; hover?: number };
 type ObjectPlan = { x: number; z: number; tier: number; radius: number; points: number; yaw: number; name: string; pieces: Piece[]; patrol?: Patrol; landmark?: boolean };
@@ -276,7 +286,7 @@ export function planWorld(world: Landscape): WorldPlan {
     if (!local) throw new Error(`Missing land palette for ${world.name}`);
     return [local];
   };
-  const add = (x: number, z: number, tier: number, yaw = 0, name?: string, patrol?: Patrol, landmark = false) => {
+  const add = (x: number, z: number, tier: number, yaw = 0, name?: string, patrol?: Patrol, landmark = false, sway = false) => {
     if (Math.abs(x) > 99 || Math.abs(z) > 99) return false;
     if (!name) {
       const options = alternatives(tier,x,z);
@@ -295,8 +305,12 @@ export function planWorld(world: Landscape): WorldPlan {
       rx:patrol.rx * mapScale, rz:patrol.rz * mapScale };
     const variations = name === 'fish' ? fishColors : world.id === 'toys' ? toyColors : undefined;
     const accent = variations ? variations[Math.abs(Math.round(x * 4 + z)) % variations.length] : world.accent;
-    const object = { x, z, tier, radius, yaw, name, points:points[tier - 1], patrol, landmark,
-      pieces:model(look(name, tier), accent, world.detail) };
+    let pieces = model(look(name, tier), accent, world.tint);
+    if (sway) {
+      const phase = (x * .37 + z * .61) % (Math.PI * 2);
+      pieces = pieces.map(p => p.shape === 'blob' ? p : { ...p, motion:{ kind:'sway', phase } });
+    }
+    const object = { x, z, tier, radius, yaw, name, points:points[tier - 1], patrol, landmark, pieces };
     objects.push(object);
     occupied.add(object);
     return true;
@@ -331,7 +345,7 @@ export function planWorld(world: Landscape): WorldPlan {
     for (const side of [-1,1]) for (let x = -76; x <= 76; x += 38) {
       const z = side * 92;
       const mass = {x:x * mapScale,z:z * mapScale,tier:6,radius:x === 0 ? 15.8 : 8.2,points:x === 0 ? 340 : 115,
-        yaw:side * .7,name:'massif',pieces:model('massif',world.layout === 'valley' ? 0xe7f2f6 : world.accent,world.detail)};
+        yaw:side * .7,name:'massif',pieces:model('massif',world.layout === 'valley' ? 0xf4fbff : world.accent,world.layout === 'valley' ? 0x8d929b : world.detail)};
       objects.push(mass);
       occupied.add(mass);
     }
@@ -416,6 +430,101 @@ export function planWorld(world: Landscape): WorldPlan {
   for (const [x,z,yaw] of [[-10,23,.4],[11,4,-.2],[16,17,.72]]) {
     if (waterActors.has(startModel) === onLand(x,z)) continue;
     if (add(x,z,4,yaw,startModel)) break;
+  }
+  // Landscaped quarters between the routes: villages, fields, parks and a castle where it fits the world.
+  const trailPoints = trails.flatMap(trail => Array.from({length:60}, (_, i) => sample(trail, i / 59 * .999)));
+  const zoneCenters: Point[] = [];
+  for (let gx = -75; gx <= 75; gx += 25) for (let gz = -75; gz <= 75; gz += 25) {
+    const x = gx + (random() - .5) * 8, z = gz + (random() - .5) * 8;
+    if (Math.hypot(x, z - startZ) < 22) continue;
+    if (trailPoints.some(p => Math.hypot(p.x - x, p.z - z) < layout.width / 2 + 11)) continue;
+    if (districts[id].some(([, dx, dz]) => Math.hypot(dx - x, dz - z) < 24)) continue;
+    if (walls.some(wall => covers(wall, x, z, 12))) continue;
+    // On water maps a quarter gets its own island, but only in open water.
+    if (waterMap && [...occupied.near(x * mapScale, z * mapScale, 16)].some(o =>
+      Math.hypot(o.x - x * mapScale, o.z - z * mapScale) < 16 * mapScale + o.radius)) continue;
+    zoneCenters.push([x, z]);
+  }
+  const tree = parkTrees[id];
+  const sciFi = world.group === 'Science-Fiction';
+  const polar = id === 'arctic' || id === 'icebreaker';
+  const kinds = polar ? ['village', 'village', 'village'] : waterMap ? ['village', 'park', 'village', 'park', 'village'] :
+    (castles.has(id) ? ['castle'] : []).concat(['village', 'fields', 'park', 'village', 'park', 'fields', 'village', 'park']);
+  const fenceColor = world.group === 'Miniatur' ? world.accent : sciFi ? 0x8fb6c4 : 0xc59a62;
+  const fence = (x: number, z: number, w: number, d: number, yaw: number) => {
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    for (const side of [-1, 1]) {
+      scenery.push(piece(fenceColor, x + sin * side * d / 2, .3, z + cos * side * d / 2, w, .1, .1, 'box', yaw));
+      scenery.push(piece(fenceColor, x + cos * side * w / 2, .3, z - sin * side * w / 2, .1, .1, d, 'box', yaw));
+    }
+  };
+  const local = (x: number, z: number, yaw: number, dx: number, dz: number): Point =>
+    [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
+  for (const [index, [x, z]] of zoneCenters.slice(0, kinds.length).entries()) {
+    const kind = kinds[index];
+    const yaw = (random() - .5) * .8;
+    // On water maps each quarter gets its own island.
+    if (waterMap) addSurface(piece(world.detail, x, .058, z, 33, .04, 33, 'pole', yaw), land);
+    if (kind === 'fields') {
+      // Farmland strips with crop rows; science worlds grow solar panels instead.
+      const tints = sciFi ? [0x3c4a5e, 0x485870] : [0x8a6a3c, 0xb59a4a, 0x6f8f3f, 0xa07a46];
+      const crops = sciFi ? ['solar'] : world.group === 'Miniatur' ? ['seed', 'drop'] : ['crop', 'crop', 'fruit'];
+      for (let row = 0; row < 4; row++) {
+        const [px, pz] = local(x, z, yaw, 0, (row - 1.5) * 4.2);
+        scenery.push(piece(tints[row % tints.length], px, .07, pz, 19, .03, 3.6, 'box', yaw));
+        for (let col = -3; col <= 3; col++) {
+          const [cx, cz] = local(px, pz, yaw, col * 2.6, 0);
+          add(cx, cz, crops[row % crops.length] === 'solar' ? 2 : 1, yaw, crops[(row + col) % crops.length]);
+        }
+      }
+      fence(x, z, 21, 18, yaw);
+      const [bx, bz] = local(x, z, yaw, 13.5, 0);
+      if (!sciFi && world.group !== 'Miniatur') add(bx, bz, 4, yaw, 'cabin');
+    } else if (kind === 'village') {
+      // A small square framed by houses with front gardens.
+      scenery.push(piece(world.detail, x, .068, z, 9, .03, 9, 'box', yaw));
+      add(x, z, 2, yaw, sciFi || polar ? 'beacon' : world.group === 'Miniatur' ? 'drop' : 'urn');
+      for (const [dx, dz, face] of [[-9, -9, 0], [0, -11, 0], [9, -9, 0], [-9, 9, Math.PI], [0, 11, Math.PI], [9, 9, Math.PI]] as const) {
+        const [hx, hz] = local(x, z, yaw, dx, dz);
+        if (!add(hx, hz, 4, yaw + face, villageHouses[id] ?? world.models[3])) continue;
+        const [gx, gz] = local(x, z, yaw, dx + 3.6, dz * .62);
+        scenery.push(piece(sciFi ? 0x2f8f7a : 0x4f9a3e, gx, .072, gz, 2.6, .03, 2.6, 'box', yaw));
+        add(gx, gz, 1, yaw, sciFi ? 'battery' : polar ? 'supply' : world.group === 'Miniatur' ? 'seed' : 'planter');
+      }
+      for (let i = 0; i < 3; i++) addPatrol(x + (i - 1) * 3, z + (i % 2) * 2, index + i);
+    } else if (kind === 'park') {
+      // Round lawn with a pond, a ring of trees and strollers.
+      scenery.push({ ...piece(sciFi ? 0x2c6f68 : 0x55ad47, x, .066, z, 22, .03, 22, 'pole'), surface:'soil' });
+      scenery.push({ ...piece(sciFi ? 0x4fd6e0 : 0x3d9fc4, x, .085, z, 7, .03, 5.4, 'pole', yaw), surface:'water' });
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI / 2 + yaw;
+        add(x + Math.cos(angle) * 2.2, z + Math.sin(angle) * 1.6, 1, angle, sciFi ? 'beacon' : 'lily');
+      }
+      for (let i = 0; i < 9; i++) {
+        const angle = i * Math.PI * 2 / 9 + yaw;
+        add(x + Math.cos(angle) * 8.2, z + Math.sin(angle) * 8.2, 3, angle, tree, undefined, false, true);
+      }
+      for (let i = 0; i < 2; i++) addPatrol(x + (i ? 4.6 : -4.6), z, index + i);
+    } else {
+      // Castle: four towers, a keep and a market in the bailey.
+      for (const [dx, dz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
+        const [tx, tz] = local(x, z, yaw, dx, dz);
+        add(tx, tz, 5, yaw, 'tower');
+      }
+      scenery.push(piece(0x9b9c97, x, .07, z, 18, .03, 18, 'box', yaw));
+      for (const side of [-1, 1]) {
+        const [wx, wz] = local(x, z, yaw, 0, side * 8);
+        scenery.push(piece(0x8e8a80, wx, .7, wz, 13, 1.4, 1, 'box', yaw));
+        const [vx, vz] = local(x, z, yaw, side * 8, 0);
+        scenery.push(piece(0x8e8a80, vx, .7, vz, 1, 1.4, 13, 'box', yaw));
+      }
+      const [kx, kz] = local(x, z, yaw, 0, -2);
+      add(kx, kz, 5, yaw, 'keep');
+      for (const dx of [-3, 3]) {
+        const [sx, sz] = local(x, z, yaw, dx, 3.5);
+        add(sx, sz, 2, yaw, 'barrel');
+      }
+    }
   }
   // Repeated spacing and a shared orientation make each supply group readable as a set.
   const placeSupplies = (x: number, z: number, dx: number, dz: number, tier: number) => {

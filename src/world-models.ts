@@ -6,7 +6,7 @@ export type Piece = {
   shape: Shape; color: number; x: number; y: number; z: number;
   w: number; h: number; d: number; yaw: number; pitch: number; roll: number; finish: Finish;
   surface?: 'soil' | 'water';
-  motion?: { kind: 'swing' | 'spin'; phase: number };
+  motion?: { kind: 'swing' | 'spin' | 'sway'; phase: number };
 };
 export function piece(color: number, x: number, y: number, z: number, w: number, h: number, d: number,
   shape: Shape = 'box', yaw = 0, pitch = 0, roll = 0, finish: Finish = 'matte'): Piece {

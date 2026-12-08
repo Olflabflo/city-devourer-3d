@@ -32,7 +32,7 @@ function items(id: string): Item[] {
   return now.looks.map((name, i) => ({
     label: now.goals[i], tier: i + 1,
     before: () => oldModel(old.models[i], old.accent, old.detail),
-    after: () => model(name, now.accent, now.detail),
+    after: () => model(name, now.accent, now.tint),
   }));
 }
 

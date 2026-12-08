@@ -26,6 +26,7 @@ export type Prop = {
 const pivot = new T.Object3D();
 const scratch = new T.Matrix4();
 const animatedPart = new T.Matrix4();
+const swayTilt = new T.Matrix4();
 const crushedPart = new T.Matrix4();
 const compression = new T.Matrix4();
 const structures = new Set(['awning','tower','keep','cabin','longhouse','stilt','palazzo','temple','arena',
@@ -90,7 +91,13 @@ export function pose(prop: Prop, x = prop.x, y = prop.y, z = prop.z, pitch = 0, 
   for (const p of prop.parts) {
     const mesh = p.mesh!;
     let local = p.local;
-    if (p.motion && time !== undefined) {
+    if (p.motion?.kind === 'sway' && time !== undefined) {
+      // Trees lean gently in the wind around their base.
+      const lean = Math.sin(time * 1.3 + p.motion.phase);
+      animatedPart.makeRotationZ(lean * .045).multiply(swayTilt.makeRotationX(Math.cos(time * .9 + p.motion.phase) * .025));
+      animatedPart.multiply(p.local);
+      local = animatedPart;
+    } else if (p.motion && time !== undefined) {
       const {kind,phase} = p.motion;
       const px = p.local.elements[12], py = p.local.elements[13], pz = p.local.elements[14];
       if (kind === 'spin') animatedPart.makeRotationY(time * (phase ? 21 * phase : 3.2));

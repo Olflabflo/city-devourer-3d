@@ -50,17 +50,25 @@ const looks: Partial<Record<string, readonly [ground: number, detail: number, sk
   ants:[0x432219, 0x865039, 0x823523, 0xfbb018, 'seed-ants ant soldier leaf-ants root nest'],
   garden:[0x123e2b, 0x368c32, 0x12885e, 0xff428f, 'drop acorn beetle leaf-garden flower bloom'],
   toys:[0x26488b, 0xbd7b24, 0x176aba, 0xff4149, 'block toy toy-train brick toy-tower brick-castle'],
-  mars:[0x762c21, 0xb74a30, 0xa13023, 0x28e0ff, 'stone-mars beacon solar rover lab mars-dome'],
+  mars:[0x762c21, 0xb74a30, 0xa13023, 0x28e0ff, 'stone-mars beacon solar lab lab mars-dome'],
   ring:[0x121c39, 0x344c78, 0x111f48, 0x2af7dd, 'beacon-space solar-space drone dock ring-section station-core'],
   neon:[0x19122c, 0x362555, 0x342260, 0x41efff, 'lamp sign drone-neon billboard neon-tower skyscraper'],
   alien:[0x2a134b, 0x582f83, 0x5a2487, 0x32f8ba, 'spore shard-alien crystal-alien spore-flower crystal-group spires'],
 };
 
+function blend(a: number, b: number, t: number) {
+  const c = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
+  return (c(16) << 16) | (c(8) << 8) | c(0);
+}
+
 const catalog = entries.map(([id, name, group, description, ground, detail, sky, accent, layout, pieces, goals]) => {
   const look = looks[id];
   return {
     id, name, group, description, layout,
-    ground: look?.[0] ?? ground, detail: look?.[1] ?? detail, sky: look?.[2] ?? sky, accent: look?.[3] ?? accent,
+    // Map surfaces stay close to the calm preview palette; the models get the brighter WP-08 colours.
+    ground: blend(ground, look?.[0] ?? ground, .4), detail: blend(detail, look?.[1] ?? detail, .3),
+    sky: blend(sky, look?.[2] ?? sky, .5), accent: look?.[3] ?? accent,
+    tint: look?.[1] ?? detail,
     models: pieces.split(' '),
     /** Model names drawn for each tier; the layout keeps reasoning with `models`. */
     looks: (look?.[4] ?? pieces).split(' '),
