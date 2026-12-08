@@ -29,7 +29,7 @@ function items(id: string): Item[] {
   if (id === 'harbor') return harborItems;
   const now = landscapes.find(w => w.id === id)!;
   const old = oldLandscapes.find(w => w.id === id)!;
-  return now.models.map((name, i) => ({
+  return now.looks.map((name, i) => ({
     label: now.goals[i], tier: i + 1,
     before: () => oldModel(old.models[i], old.accent, old.detail),
     after: () => model(name, now.accent, now.detail),

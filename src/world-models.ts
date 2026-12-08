@@ -1,9 +1,12 @@
 import type { Finish, Shape } from './shapes.ts';
+import { legacyModel } from './legacy-models.ts';
 export type { Finish, Shape } from './shapes.ts';
 
 export type Piece = {
   shape: Shape; color: number; x: number; y: number; z: number;
   w: number; h: number; d: number; yaw: number; pitch: number; roll: number; finish: Finish;
+  surface?: 'soil' | 'water';
+  motion?: { kind: 'swing' | 'spin'; phase: number };
 };
 export function piece(color: number, x: number, y: number, z: number, w: number, h: number, d: number,
   shape: Shape = 'box', yaw = 0, pitch = 0, roll = 0, finish: Finish = 'matte'): Piece {
@@ -1284,6 +1287,10 @@ export const modelNames = Object.keys(catalog);
 
 export function model(name: string, a: number, b: number): Piece[] {
   const build = catalog[name];
-  if (!build) throw new Error(`Unknown landscape model: ${name}`);
+  if (!build) {
+    const legacy = legacyModel(name, a, b);
+    if (!legacy) throw new Error(`Unknown landscape model: ${name}`);
+    return withContactShadow(legacy);
+  }
   return withContactShadow([...build(a, b), ...(charm[name]?.(a, b) ?? [])]);
 }

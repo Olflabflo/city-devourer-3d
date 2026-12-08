@@ -1,42 +1,42 @@
 import * as T from 'three';
+import type { Landscape } from './landscapes.ts';
 import { applyLook } from './look.ts';
 
 const holeShader = new T.ShaderMaterial({
-  uniforms: { time: { value: 0 }, boost: { value: 0 }, tint: { value: new T.Color(0xc2ff27) } },
+  transparent: true,
+  depthWrite: false,
+  uniforms: { time: { value: 0 }, boost: { value: 0 }, rimColor: { value: new T.Color(0xd9bd65) } },
   vertexShader: `varying vec2 at;
     void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec2 at; uniform float time; uniform float boost; uniform vec3 tint;
+  fragmentShader: `varying vec2 at; uniform float time; uniform float boost; uniform vec3 rimColor;
     void main() {
       float r = length(at);
+      float edge = 1.0 - smoothstep(.984, 1.017, r);
+      float rim = exp(-pow((r - 1.002) * 63.0, 2.0));
+      float reflection = exp(-max(0.0, r - 1.02) * 14.0) * (1.0 - smoothstep(1.09, 1.32, r));
       float angle = atan(at.y, at.x);
-      float spiral = angle * 7.0 - 18.0 * log(max(r, .08)) + time * 2.8;
-      float filaments = pow(.5 + .5 * sin(spiral), 6.0);
-      float inner = smoothstep(.14,.84,r) * (1.0 - smoothstep(.85,.98,r));
-      float rim = smoothstep(.87,.982,r) * (.6 + .4 * sin(angle * 11.0 - time * 4.0));
-      float outline = smoothstep(.968,.988,r);
-      vec3 col = vec3(.002,.003,.012) + tint * filaments * inner * (.22 + .12 * boost);
-      col += tint * (.65 * rim + outline * .48);
-      col += vec3(.55,.65,.85) * outline * rim * .64;
-      gl_FragColor = vec4(col,1.0);
+      float light = .68 + .24 * cos(angle - .7) + .08 * sin(time * 2.0 + angle * 4.0);
+      vec3 color = mix(vec3(.002,.003,.005), rimColor * (light + boost * .55),
+        max(rim, smoothstep(1.,1.075,r) * .72));
+      gl_FragColor = vec4(color, max(edge, max(rim, reflection * (.20 + boost * .40))));
       #include <colorspace_fragment>
     }`,
 });
 
 export class View {
   readonly scene = new T.Scene();
-  readonly camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, .5, 380);
+  readonly camera = new T.PerspectiveCamera(36, innerWidth / innerHeight, .5, 380);
   readonly renderer: T.WebGLRenderer;
-  readonly hole = new T.Mesh(new T.CircleGeometry(1, 72), holeShader);
+  readonly hole = new T.Mesh(new T.CircleGeometry(2.35, 96), holeShader);
   readonly shadows = !matchMedia('(any-pointer: coarse)').matches;
   private readonly focus = new T.Vector3();
-  private readonly offset = new T.Vector3(.41, .93, .78);
+  private readonly offset = new T.Vector3(.30, 1.49, .572);
+  private readonly daylight = new T.HemisphereLight(0xe1ecf6, 0x777d87, 1.5);
+  private readonly sunOffset = new T.Vector3(-35, 70, 39);
   private zoom = 28;
   private ratio = Math.min(devicePixelRatio, this.shadows ? 1.7 : 1.3);
   private sampleTime = 0;
   private frames = 0;
-  private readonly sparks = new T.PointsMaterial({
-    color: 0xc2ff27, size: .28, transparent: true, opacity: .9, depthWrite: false, blending: T.AdditiveBlending,
-  });
   private readonly particleGeometry = new T.BufferGeometry();
   private readonly positions = new Float32Array(240 * 3);
   private readonly particles = Array.from({ length: 240 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0 }));
@@ -49,28 +49,26 @@ export class View {
     applyLook(this.renderer, this.scene, this.shadows);
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new T.Color(0x9ac5c8);
-    this.scene.fog = new T.Fog(0x9ac5c8, 90, 245);
-    this.scene.add(new T.HemisphereLight(0xf1f6ff, 0x7d8eaa, 1.15));
-    const light = new T.DirectionalLight(0xffebce, 2.35);
-    light.position.set(-45, 85, 35);
+    this.scene.fog = new T.Fog(0x9ac5c8, 72, 195);
+    this.scene.add(this.daylight);
+    const light = new T.DirectionalLight(0xffe1b4, 2.4);
+    light.position.copy(this.sunOffset);
     if (this.shadows) {
       light.castShadow = true;
       light.shadow.mapSize.set(2048, 2048);
       light.shadow.radius = 3;
-      light.shadow.camera.left = light.shadow.camera.bottom = -49;
-      light.shadow.camera.right = light.shadow.camera.top = 49;
+      light.shadow.camera.left = light.shadow.camera.bottom = -31;
+      light.shadow.camera.right = light.shadow.camera.top = 31;
       light.shadow.camera.far = 210;
-      light.shadow.normalBias = .08;
+      light.shadow.normalBias = .036;
     }
-    const fill = new T.DirectionalLight(0xa3c8ff, .65);
-    fill.position.set(28, 12, -37);
-    this.scene.add(light, light.target, fill);
+    this.scene.add(light, light.target);
     this.sun = light;
     this.hole.rotation.x = -Math.PI / 2;
-    this.hole.position.y = .225;
+    this.hole.position.y = .255;
     this.scene.add(this.hole);
     this.particleGeometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
-    const cloud = new T.Points(this.particleGeometry, this.sparks);
+    const cloud = new T.Points(this.particleGeometry, new T.PointsMaterial({ color: 0xffba6d, size: .26, transparent: true, opacity: .88, depthWrite: false }));
     cloud.frustumCulled = false;
     this.scene.add(cloud);
     container.append(this.renderer.domElement);
@@ -79,12 +77,32 @@ export class View {
   }
 
   private readonly sun: T.DirectionalLight;
+  private readonly cursorRay = new T.Raycaster();
+  private readonly groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
-  setAtmosphere(color: number, accent: number) {
-    holeShader.uniforms.tint.value.setHex(accent);
-    this.sparks.color.setHex(accent);
-    (this.scene.background as T.Color).setHex(color);
-    (this.scene.fog as T.Fog).color.setHex(color);
+  groundPoint(clientX: number, clientY: number, destination: T.Vector2) {
+    const bounds = this.renderer.domElement.getBoundingClientRect();
+    const cursor = new T.Vector2(
+      (clientX - bounds.left) / bounds.width * 2 - 1,
+      1 - (clientY - bounds.top) / bounds.height * 2,
+    );
+    this.cursorRay.setFromCamera(cursor, this.camera);
+    const point = this.cursorRay.ray.intersectPlane(this.groundPlane, new T.Vector3());
+    if (!point) return false;
+    destination.set(point.x, point.z);
+    return true;
+  }
+
+  setWorld(world: Landscape) {
+    (this.scene.background as T.Color).setHex(world.sky);
+    (this.scene.fog as T.Fog).color.setHex(world.sky);
+    holeShader.uniforms.rimColor.value.setHex(world.accent);
+    const night = world.id === 'neon' || world.id === 'ring' || world.id === 'alien';
+    this.daylight.color.setHex(night ? 0xaabdfa : 0xe2edf6);
+    this.daylight.groundColor.setHex(night ? 0x826da0 : 0x85807c);
+    this.daylight.intensity = night ? 1.55 : 1.48;
+    this.sun.color.setHex(night ? 0xb7d5ff : world.id === 'sahara' || world.id === 'mars' ? 0xffd6a6 : 0xffe5c4);
+    this.sun.intensity = night ? 1.6 : 2.35;
     this.renderer.shadowMap.needsUpdate = true;
   }
   private resize = () => {
@@ -110,11 +128,11 @@ export class View {
   }
 
   render(x: number, z: number, radius: number, time: number, dt: number, menu: boolean, shake: number, boost: number) {
-    const ease = 1 - Math.exp(-5 * dt);
+    const ease = 1 - Math.exp(-(menu ? 5 : 8) * dt);
     this.focus.x = T.MathUtils.lerp(this.focus.x, menu ? -10 : x, ease);
     this.focus.z = T.MathUtils.lerp(this.focus.z, menu ? 0 : z, ease);
     const portrait = this.camera.aspect < .85;
-    this.zoom = T.MathUtils.lerp(this.zoom, (menu ? (portrait ? 37 : 42) : 19 + radius * 3.45) * (portrait ? 1.23 : 1), ease);
+    this.zoom = T.MathUtils.lerp(this.zoom, (menu ? (portrait ? 37 : 42) : 19 + radius * 3.45) * (portrait ? 1.23 : 1), 1 - Math.exp(-5 * dt));
     this.camera.position.copy(this.focus).addScaledVector(this.offset, this.zoom);
     this.camera.position.x += Math.sin(time * 49) * shake;
     this.camera.position.z += Math.cos(time * 53) * shake * .55;
@@ -139,8 +157,13 @@ export class View {
     }
     this.particleGeometry.attributes.position.needsUpdate = true;
     if (this.shadows && (this.frames % 4 === 0)) {
+      const size = 26 + radius * 1.75;
+      const shadowCamera = this.sun.shadow.camera;
+      shadowCamera.left = shadowCamera.bottom = -size;
+      shadowCamera.right = shadowCamera.top = size;
+      shadowCamera.updateProjectionMatrix();
       this.sun.target.position.copy(this.focus);
-      this.sun.position.copy(this.focus).add(new T.Vector3(-45, 85, 35));
+      this.sun.position.copy(this.focus).add(this.sunOffset);
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.frames++;

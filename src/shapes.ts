@@ -57,6 +57,11 @@ export const shapes = {
   bowl: new T.SphereGeometry(.5, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 2, 1).translate(0, .5, 0),
   capsule: new T.CapsuleGeometry(.5, 2, 3, 8).scale(1, 1 / 3, 1),
   hull: new T.CylinderGeometry(.57, .38, 1, 6).rotateY(Math.PI / 6),
+  ship: new T.ExtrudeGeometry(new T.Shape([
+    new T.Vector2(-.50, -.29), new T.Vector2(-.38, -.50), new T.Vector2(.12, -.48),
+    new T.Vector2(.36, -.33), new T.Vector2(.50, 0), new T.Vector2(.36, .33),
+    new T.Vector2(.12, .48), new T.Vector2(-.38, .50), new T.Vector2(-.50, .29),
+  ]), { depth: 1, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.5, 0),
   sail: new T.CylinderGeometry(1, 1, 1, 10, 1, true, -.55, 1.1).translate(0, 0, -.93),
   spindle: lathe(Array.from({ length: 11 }, (_, i) => [.5 * Math.sin(Math.PI * i / 10) ** .7, i / 10 - .5] as [number, number]), 10),
   vase: lathe([[0, -.5], [.3, -.5], [.46, -.3], [.5, -.12], [.42, .1], [.2, .26], [.16, .4], [.26, .5], [.2, .5]]),
@@ -66,6 +71,30 @@ export const shapes = {
 shapes.crystal.computeVertexNormals();
 
 export type Shape = keyof typeof shapes;
+
+/** Low-poly stand-ins for the hundreds of small collectibles; at their on-screen size the difference is invisible. */
+export const liteShapes: Partial<Record<Shape, T.BufferGeometry>> = {
+  rbox: shapes.box,
+  rock: lumpy(0, .28),
+  leafy: lumpy(0, .16),
+  pole: new T.CylinderGeometry(.5, .5, 1, 6),
+  wheel: new T.CylinderGeometry(.5, .5, 1, 8).rotateX(Math.PI / 2),
+  cone: new T.ConeGeometry(.5, 1, 7),
+  frustum: new T.CylinderGeometry(.25, .5, 1, 8),
+  ring: new T.TorusGeometry(.39, .11, 3, 10).rotateX(-Math.PI / 2),
+  arc: new T.TorusGeometry(.43, .07, 3, 7, Math.PI).translate(0, -.25, 0).scale(1, 2, 1 / .14),
+  sphere: new T.SphereGeometry(.5, 8, 5),
+  bead: new T.OctahedronGeometry(.5),
+  dome: new T.SphereGeometry(.5, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1).translate(0, -.5, 0),
+  bowl: new T.SphereGeometry(.5, 8, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 2, 1).translate(0, .5, 0),
+  capsule: new T.CapsuleGeometry(.5, 2, 1, 6).scale(1, 1 / 3, 1),
+  spindle: lathe(Array.from({ length: 5 }, (_, i) => [.5 * Math.sin(Math.PI * i / 4) ** .7, i / 4 - .5] as [number, number]), 6),
+  vase: lathe([[0, -.5], [.4, -.5], [.5, -.12], [.2, .26], [.26, .5], [.2, .5]], 7),
+  barrel: lathe([[0, -.5], [.4, -.5], [.5, 0], [.4, .5], [0, .5]], 7),
+  blob: new T.CircleGeometry(.5, 10).rotateX(-Math.PI / 2),
+};
+/** Geometry for a piece; small props use the low-poly variant. */
+export const geometryFor = (shape: Shape, lite = false) => (lite && liteShapes[shape]) || shapes[shape];
 export type Finish = 'matte' | 'gloss' | 'glow' | 'shade';
 export const finishes: Finish[] = ['matte', 'gloss', 'glow', 'shade'];
 
