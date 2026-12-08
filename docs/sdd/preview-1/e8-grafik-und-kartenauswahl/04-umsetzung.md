@@ -1,4 +1,4 @@
-# Umsetzung WP-13 – Grafik, Kartenauswahl und Bewegung
+# Umsetzung Etappe E8 – Grafik, Kartenauswahl und Bewegung
 
 21. November 2026 · Basis `06b7bd5` aus PR #1
 

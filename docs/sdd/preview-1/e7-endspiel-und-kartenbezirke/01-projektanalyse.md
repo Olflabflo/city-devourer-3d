@@ -1,6 +1,6 @@
-# Projektanalyse WP-12 – Endspiel und geplante Kartenbezirke
+# Projektanalyse Etappe E7 – Endspiel und geplante Kartenbezirke
 
-Revision A2 · 8. November 2026 · Ausgangspunkt: Preview-Stand `7e6591b` aus WP-11. Die Analyse liegt im lokalen Projektordner. A2 erfasst die nachgereichten Anforderungen an Kartenunterschiede, Größenverhältnisse und Pflanzflächen.
+Revision A2 · 8. November 2026 · Ausgangspunkt: Preview-Stand `7e6591b` aus Etappe E6. Die Analyse liegt im lokalen Projektordner. A2 erfasst die nachgereichten Anforderungen an Kartenunterschiede, Größenverhältnisse und Pflanzflächen.
 
 ## Ziel
 

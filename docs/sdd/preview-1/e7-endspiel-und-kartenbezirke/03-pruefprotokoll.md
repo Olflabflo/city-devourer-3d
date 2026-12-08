@@ -1,4 +1,4 @@
-# Prüfprotokoll WP-12
+# Prüfprotokoll Etappe E7
 
 Spezifikation S1 wurde mit „go“ freigegeben. Ausgangspunkt war der Preview-Commit `7e6591b`.
 
