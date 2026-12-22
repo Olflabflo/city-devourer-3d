@@ -43,7 +43,7 @@ const layouts: Record<Exclude<Landscape['layout'], 'grid'>, Layout> = {
 
 export const mapScale = .8;
 const startZ = 11.25;
-type QuarterKind = 'forest' | 'village' | 'farm' | 'pasture' | 'park' | 'castle' | 'plaza' | 'yard' | 'giant';
+type QuarterKind = 'forest' | 'village' | 'farm' | 'pasture' | 'park' | 'castle' | 'plaza' | 'yard' | 'giant' | 'lake';
 /** What a world builds its quarters from. Names are layout names or catalog models. */
 type Theme = {
   quarters: QuarterKind[];
@@ -53,9 +53,9 @@ type Theme = {
 };
 const earthy = { fence:'fence', litter:['stone', 'bush'], crops:['crop', 'crop', 'fruit'], verge:['oak', 'lamppost', 'bush'] };
 const themes: Partial<Record<Landscape['id'], Theme>> = {
-  alps: { ...earthy, quarters:['forest','village','pasture','forest','farm','castle','giant','village','forest','pasture','park','giant','forest'],
-    trees:['fir','oak','fir','sapling'], house:'cabin', fence:'fence', animals:['cow','sheep','sheep'], giants:['chapel','windmill','giant-tree','barn'], barn:'barn',
-    litter:['stone','bush','sapling'], verge:['fir','lamppost','fence'] },
+  alps: { ...earthy, quarters:['forest','village','lake','pasture','forest','giant','farm','forest','castle','village','giant','pasture','forest','lake'],
+    trees:['snow-fir','fir','oak','fir'], house:'cabin', fence:'fence', animals:['cow','goat','sheep','goat'], giants:['cable-car','chapel','summit-cross','giant-tree'], barn:'heustadel',
+    stall:'stall', cargo:['cheese','barrel','haystack'], litter:['stone','sapling','stone','cheese','stone','sapling','stone'], verge:['fir','lamppost','fence'] },
   sahara: { ...earthy, quarters:['village','forest','plaza','giant','village','park','forest','plaza','giant','village'],
     trees:['palm'], house:'cabin', fence:'fence-stone', giants:['balloon','dune','windmill'], stall:'stall', litter:['jar','stone'],
     verge:['palm','jar','lamppost'], plazaCenter:'well' },
@@ -112,7 +112,7 @@ const modelSizes: readonly [number, string][] = [
   [.72, 'planter ant beetle fish walker woman roman roman-woman robot coral solar wrench toolbox'],
   [1.05, 'leaf palm fir crystal kelp column obelisk statue buoy supply keyboard basket'],
   [.25, 'lamppost'], [.45, 'sheep bush'], [.7, 'bench haystack cow'], [.9, 'fence fence-stone fence-metal well'],
-  [1.1, 'hedge'], [.3, 'sugar berry aphid'], [.5, 'penguin carpet twig'], [.7, 'seal spice-sacks reed lantern-post'], [.95, 'polar-bear sled camel-rider statue cypress snow-fir'],
+  [1.1, 'hedge'], [.3, 'sugar berry aphid cheese'], [.4, 'marmot'], [.6, 'goat'], [2.8, 'heustadel'], [3.4, 'summit-cross'], [4.2, 'cable-car'], [.5, 'penguin carpet twig'], [.7, 'seal spice-sacks reed lantern-post'], [.95, 'polar-bear sled camel-rider statue cypress snow-fir'],
   [1.4, 'chariot felucca tent mushroom-big'], [2.4, 'igloo'], [3.6, 'sphinx aqueduct'], [1.35, 'oak wall'], [1.7, 'balloon'], [3.1, 'windmill barn chapel lighthouse'], [4.8, 'ferris-wheel giant-tree'],
   [1.55, 'handcart cart carriage rover train drone longboat sail arch stall flower root vise tug'],
   [2.7, 'awning cabin stilt longhouse palazzo tower shuttle module dome airlock temple dune ridge'],
@@ -142,8 +142,8 @@ const trafficByWorld: Record<Exclude<Landscape['id'], 'harbor'>, readonly string
   alien:['robot','drone','shuttle'], orbit:['robot','drone','shuttle'],
 };
 
-export const landActors = new Set(['walker','woman','roman','roman-woman','handcart','carriage','cart','rover','train','sheep','cow','penguin','seal','polar-bear','camel-rider','chariot']);
-const animals = new Set(['sheep','cow','penguin','seal','polar-bear','aphid']);
+export const landActors = new Set(['walker','woman','roman','roman-woman','handcart','carriage','cart','rover','train','sheep','cow','penguin','seal','polar-bear','camel-rider','chariot','goat']);
+const animals = new Set(['goat','sheep','cow','penguin','seal','polar-bear','aphid']);
 export const waterActors = new Set(['sail','galleon','longboat','cargo','breaker','fish','wreck','buoy','coral','shell','lily','iceberg','tug','felucca']);
 
 const extras: Record<Exclude<Landscape['id'], 'harbor'>, readonly string[][]> = {
@@ -565,6 +565,7 @@ export function planWorld(world: Landscape): WorldPlan {
     [quarterSites[i], quarterSites[j]] = [quarterSites[j], quarterSites[i]];
   }
   const sites = waterMap && id !== 'reef' ? quarterSites.slice(0, 7) : quarterSites;
+  let giants = 0;
   for (const [index, [x, z]] of sites.entries()) {
     const kind = pick(theme.quarters, index);
     const yaw = pick([0, Math.PI / 2, 0, -Math.PI / 2], index) + (random() - .5) * .16;
@@ -626,6 +627,26 @@ export function planWorld(world: Landscape): WorldPlan {
       add(x, z, 2, yaw, theme.trough ?? 'well');
       const [tx, tz] = local(x, z, yaw, 6.5, 6.5);
       add(tx, tz, 3, 0, pick(theme.trees, index), undefined, false, true);
+    } else if (kind === 'lake') {
+      // A mountain lake: shore of pebbles and firs, a jetty with a rowing boat, benches for the view.
+      scenery.push({ ...piece(shade(lawn, .9), x, .06, z, 22, .02, 22, 'pole', yaw), surface:'soil' });
+      scenery.push({ ...piece(0x3d8fc0, x, .08, z, 15, .03, 11, 'pole', yaw), surface:'water' });
+      scenery.push({ ...piece(0x7fc4e4, x, .095, z, 10, .02, 6.5, 'pole', yaw), surface:'water' });
+      for (let i = 0; i < 18; i++) {
+        const angle = i / 18 * Math.PI * 2;
+        const [sx, sz] = local(x, z, yaw, Math.cos(angle) * 8.6, Math.sin(angle) * 6.6);
+        add(sx, sz, 1, angle, i % 3 ? 'stone' : 'reed');
+        if (i % 2 === 0) {
+          const [tx, tz] = local(x, z, yaw, Math.cos(angle) * 10.3, Math.sin(angle) * 8.6);
+          add(tx, tz, 3, random() * 6.28, pick(theme.trees, i), undefined, false, true);
+        }
+      }
+      for (let k = 0; k < 4; k++) {
+        const [jx, jz] = local(x, z, yaw, 4 + k * 1.1, 0);
+        scenery.push(piece(0x9a6a3a, jx, .2, jz, 1.1, .08, 1.4, 'box', yaw));
+      }
+      add(...local(x, z, yaw, 2.2, 1.6), 2, yaw, 'barrel');
+      for (const side of [-1, 1]) add(...local(x, z, yaw, side * 5.5, 7.4), 2, yaw + Math.PI, 'bench');
     } else if (kind === 'park') {
       // Lawn, pond, benches, flowers and a ring of trees with people strolling.
       scenery.push({ ...piece(lawn, x, .066, z, 22, .03, 22, 'pole'), surface:'soil' });
@@ -689,8 +710,8 @@ export function planWorld(world: Landscape): WorldPlan {
       addPatrol(...local(x, z, yaw, -7, 0), index, { path:[...local(x, z, yaw, -7.5, 0), ...local(x, z, yaw, 7.5, 0)] });
     } else {
       // A big set piece that can only be swallowed late, framed by decoration.
-      const giant = pick(theme.giants.length ? theme.giants : [theme.house], index);
-      add(x, z, 6, yaw, giant, undefined, false, false, giant === 'balloon' ? 3.2 : 5);
+      const giant = pick(theme.giants.length ? theme.giants : [theme.house], giants++);
+      add(x, z, 6, yaw, giant, undefined, false, false, giant === 'balloon' ? 3.2 : giant === 'cable-car' ? 7 : 5);
       for (let i = 0; i < 12; i++) {
         const angle = i * Math.PI / 6;
         add(x + Math.cos(angle) * 9, z + Math.sin(angle) * 9, i % 3 ? 1 : 2, angle, i % 3 ? pick(theme.litter, i) : pick(theme.verge, i));
@@ -749,6 +770,14 @@ export function planWorld(world: Landscape): WorldPlan {
   // Enforce a supply of each tier even if the trails cross or run close to the boundary.
   // Houses and big pieces come from the quarters; only small things are topped up.
   const minimum = [1340, 440, 108, 0, 0, 5];
+  if (id === 'alps') for (const rock of objects.filter(object => object.name === 'massif' || object.name === 'peak')) {
+    // Marmot families live in little groups at the foot of the mountains.
+    const angle = Math.atan2(-rock.z, -rock.x);
+    for (let k = 0; k < 5; k++) {
+      const a = angle + (k - 2) * .14, reach = rock.radius / mapScale + 1.2 + (k % 2) * 1.1;
+      add(rock.x / mapScale + Math.cos(a) * reach, rock.z / mapScale + Math.sin(a) * reach, 1, a, 'marmot');
+    }
+  }
   const anchors = objects.filter(object => !object.patrol && object.tier >= 2);
   for (let tier = 6; tier >= 1; tier--) {
     let count = objects.filter(object => object.tier === tier).length;
