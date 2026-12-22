@@ -1505,6 +1505,48 @@ Object.assign(catalog, {
     m(steel, -.8, 2.9, -.3, .04, .5, .04, 'pole'), g(red, -.8, 2.4, -.3, .7, .55, .5, 'rbox'), g(glass, -.8, 2.48, -.3, .72, .22, .52, 'rbox'),
   ],
 });
+// Segments of long connected structures. Each one is laid out along +x from -2 to 2
+// so neighbouring segments join up; the layout scales them all alike.
+Object.assign(catalog, {
+  pylon: (a: number) => [
+    ...[-1, 1].flatMap(k => [g(steel, k * .28, 2.9, 0, .08, 5.8, .08, 'box', 0, 0, -k * .045), g(steel, 0, 2.9, k * .28, .08, 5.8, .08, 'box', 0, k * .045, 0)]),
+    ...range(6).map(i => g(steel, 0, .5 + i * .9, 0, .56 - i * .05, .05, .56 - i * .05, 'box', i * .6)),
+    g(metal, 0, 5.9, 0, .2, .16, 1.4, 'box'), ...[-1, 1].map(k => g(a, 0, 5.82, k * .64, .16, .1, .16, 'wheel', 0, Math.PI / 2)),
+    m(0x8a8f96, 0, .12, 0, .8, .24, .8, 'box'), l(red, 0, 6.05, 0, .1, .1, .1, 'sphere'),
+  ],
+  'cable-span': (a: number) => [
+    ...[-1, 1].map(k => m(ink, 0, 5.8 - .06, k * .64, 4, .025, .025, 'box')),
+    m(steel, .4, 5.4, .64, .04, .8, .04, 'pole'), g(a, .4, 4.75, .64, .62, .55, .46, 'rbox'), g(glass, .4, 4.83, .64, .64, .2, .48, 'rbox'),
+    m(white, .4, 4.52, .64, .64, .04, .48, 'box'), m(shade(a, .8), .4, 5.06, .64, .5, .06, .4, 'rbox'),
+    m(steel, -1.1, 5.4, -.64, .04, .8, .04, 'pole'), g(red, -1.1, 4.75, -.64, .62, .55, .46, 'rbox'), g(glass, -1.1, 4.83, -.64, .64, .2, .48, 'rbox'),
+    m(white, -1.1, 4.52, -.64, .64, .04, .48, 'box'),
+  ],
+  colonnade: (a: number) => [
+    m(0xe8dcc0, 0, .1, 0, 4, .2, .9, 'box'), m(0xe0d2b2, 0, 2.25, 0, 4, .3, .9, 'box'), m(0xd6c6a4, 0, 2.47, 0, 4, .14, .7, 'box'),
+    ...range(4).flatMap(i => [m(0xf0e6d0, -1.5 + i, 1.15, 0, .3, 1.9, .3, 'pole'), m(0xe0d2b2, -1.5 + i, 2.05, 0, .42, .12, .42, 'box')]),
+    ...range(3).map(i => m(i % 2 ? a : white, -1 + i, 1.85, .48, .7, .3, .05, 'wedge', 0, Math.PI / 2)),
+    ...range(2).map(i => vase(terracotta, a, -1 + i * 2, .2, .35)).flat(),
+  ],
+  pipeline: (a: number) => [
+    g(steel, 0, .9, 0, 4, .5, .5, 'capsule', 0, 0, Math.PI / 2), ...[-1.4, 0, 1.4].map(x => g(a, x, .9, 0, .1, .58, .58, 'wheel', 0, 0, Math.PI / 2)),
+    ...[-1, 1].flatMap(k => [g(metal, k * 1.2, .35, 0, .12, .7, .5, 'box'), g(metal, k * 1.2, .08, 0, .5, .16, .6, 'box')]),
+    l(a, .3, 1.2, 0, .1, .06, .1, 'sphere'), g(red, -.5, 1.22, 0, .14, .12, .14, 'wheel'),
+  ],
+  monorail: (a: number) => [
+    g(0x3a3f55, 0, 2.6, 0, 4, .35, .5, 'rbox'), l(a, 0, 2.43, .26, 4, .05, .02, 'box'), l(a, 0, 2.43, -.26, 4, .05, .02, 'box'),
+    g(0x2a2e40, -1.8, 1.2, 0, .4, 2.4, .4, 'box'), g(0x2a2e40, -1.8, .1, 0, .8, .2, .8, 'box'), l(a, -1.8, 1.6, .21, .05, 1.4, .02, 'box'),
+    g(white, .6, 3.1, 0, 1.6, .6, .5, 'capsule', 0, 0, Math.PI / 2), g(glass, .6, 3.18, 0, 1.4, .24, .52, 'capsule', 0, 0, Math.PI / 2), l(a, 1.4, 3.1, 0, .06, .2, .3, 'box'),
+  ],
+  'rope-bridge': (a: number) => [
+    ...range(10).map(i => m(i % 2 ? plank : lightWood, -1.8 + i * .4, .55 - Math.sin(i / 9 * Math.PI) * .12, 0, .32, .06, .9, 'box')),
+    ...[-1, 1].flatMap(k => [m(straw, 0, 1.05, k * .45, 4, .03, .03, 'box'), m(darkWood, -2, .6, k * .45, .12, 1.2, .12, 'pole'), m(darkWood, 2, .6, k * .45, .12, 1.2, .12, 'pole')]),
+    ...range(5).flatMap(i => [-1, 1].map(k => m(straw, -1.6 + i * .8, .8, k * .45, .02, .5, .02, 'box'))), m(a, 1.9, 1.3, .45, .3, .16, .02, 'box'),
+  ],
+  domino: (a: number) => [
+    g(white, 0, 1, 0, .25, 2, 1, 'rbox'), m(ink, .13, 1, 0, .01, .04, .8, 'box'),
+    ...[[.5, .25], [1.5, -.25], [1.5, .25]].map(([y, z]) => m(ink, .13, y, z, .01, .14, .14, 'sphere')), m(a, -.13, 1, 0, .01, 1.6, .7, 'box'),
+  ],
+});
 function haystackMini() { return catalog.haystack(0, 0); }
 
 export const modelNames = Object.keys(catalog);

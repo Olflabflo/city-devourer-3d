@@ -22,6 +22,8 @@ type Traffic = { axis: 'x' | 'z'; center: number; span: number; speed: number };
 export type Prop = {
   x: number; z: number; y: number; angle: number; parts: Part[];
   tier: number; footprint: number; points: number; traffic?: Traffic; patrol?: Patrol; building?: boolean;
+  /** Connected structure this segment belongs to, its position in it, and how far it has collapsed (0 to 1). */
+  chain?: Prop[]; link?: number; ruin?: number; tilt?: number; fall?: number;
 };
 const pivot = new T.Object3D();
 const scratch = new T.Matrix4();
@@ -157,6 +159,8 @@ export class City {
   private readonly fragments = new Map<Prop, { remaining: number }>();
   private readonly completedFragments = new Set<Prop>();
   private readonly broken = new Set<Prop>();
+  private readonly toppling: { prop: Prop; time: number }[] = [];
+  private readonly sizes = new Map<Prop, number>();
   private readonly fragmentMeshes: T.InstancedMesh[] = [];
 
   constructor(shadows: boolean, landscape: Landscape = harbor) {
@@ -345,6 +349,7 @@ export class City {
     const { scenery, objects } = planWorld(landscape);
     this.batch([{ x:0, z:0, y:0, angle:0, tier:0, footprint:0, points:0, parts:scenery.map(toPart) }], false, shadows);
     const chunks = new Map<string, Prop[]>();
+    const chains = new Map<number, Prop[]>();
     for (const object of objects) {
       const { x, z, tier, points, radius, yaw, pieces, patrol } = object;
       const prop = { x, z, tier, points, footprint:radius, angle:yaw, y:.083, parts:sizedParts(pieces, radius), patrol,
@@ -360,6 +365,13 @@ export class City {
       if (patrol) this.traffic.push(prop);
       else if (prop.parts.some(p => p.motion)) this.animatedScenery.push(prop);
       this.start.set(prop, [x,z,yaw]);
+      if (object.chain !== undefined) {
+        const chain = chains.get(object.chain) ?? [];
+        chain.push(prop);
+        chains.set(object.chain, chain);
+        Object.assign(prop, { chain, link:object.link, fall:object.fall });
+        this.sizes.set(prop, radius);
+      }
     }
     for (const chunk of chunks.values()) this.batch(chunk, shadows);
   }
@@ -401,6 +413,11 @@ export class City {
     this.fragments.clear();
     this.completedFragments.clear();
     this.broken.clear();
+    this.toppling.length = 0;
+    for (const [prop, size] of this.sizes) {
+      prop.footprint = size;
+      prop.ruin = 0;
+    }
     for (const mesh of this.fragmentMeshes) {
       mesh.removeFromParent();
       mesh.dispose();
@@ -413,6 +430,39 @@ export class City {
       this.grid.add(prop);
       pose(prop);
     }
+  }
+
+  /** A segment of a connected structure was swallowed: the rest of it gives way, nearest pieces first. */
+  topple(prop: Prop) {
+    if (!prop.chain) return;
+    const direction = prop.fall ? 1 : Math.sign(Math.sin(prop.link! * 2.3 + prop.x)) || 1;
+    for (const other of prop.chain) {
+      if (other === prop || other.ruin || this.toppling.some(entry => entry.prop === other)) continue;
+      const gap = Math.abs(other.link! - prop.link!);
+      other.tilt = prop.fall ? prop.fall * Math.sign(other.link! - prop.link!) : direction * (gap % 2 ? .34 : -.26) * (other.tier === 4 ? 3.4 : 1);
+      this.toppling.push({ prop:other, time:-gap * (prop.fall ? .09 : .16) });
+    }
+  }
+
+  /** Advances collapsing segments; returns the ones that just came down. */
+  settle(dt: number, unavailable: ReadonlySet<Prop>) {
+    const landed: Prop[] = [];
+    for (let i = this.toppling.length - 1; i >= 0; i--) {
+      const entry = this.toppling[i];
+      const { prop } = entry;
+      if (unavailable.has(prop)) { this.toppling.splice(i, 1); continue; }
+      entry.time += dt;
+      if (entry.time < 0) continue;
+      const k = Math.min(1, entry.time / (prop.fall ? .32 : .62));
+      prop.ruin = k * k;
+      pose(prop, prop.x, prop.y, prop.z, 0, prop.tilt! * prop.ruin, 1, undefined, prop.fall ? 0 : prop.ruin * .55);
+      if (k < 1) continue;
+      // The wreckage is much smaller than the standing structure, so the hole can clear it up.
+      prop.footprint = Math.max(.6, this.sizes.get(prop)! * (prop.fall ? .7 : .36));
+      this.toppling.splice(i, 1);
+      landed.push(prop);
+    }
+    return landed;
   }
 
   breakApart(prop: Prop) {

@@ -63,7 +63,7 @@ test('the Viking waterfront uses longhouses on land and longboats on water', () 
 });
 
 test('polar land sites use expedition equipment and shelter', () => {
-  const allowed = new Set(['ice','stone','cabin','station','crate','barrel','supply','beacon','rover','walker','crop','fence-metal','lamppost','lighthouse','igloo','snow-fir','penguin','seal','polar-bear','sled']);
+  const allowed = new Set(['ice','stone','cabin','station','crate','barrel','supply','beacon','rover','walker','crop','fence-metal','lamppost','lighthouse','igloo','snow-fir','penguin','seal','polar-bear','sled','pipeline']);
   const plan = planWorld(landscapeById('arctic'));
   const land = plan.objects.filter(prop => plan.isLand(prop.x, prop.z));
   assert.ok(land.some(prop => prop.name === 'station'));
@@ -249,3 +249,22 @@ test('a collapsing building lowers its upper parts and a restart restores them',
 
 
 
+
+test('connected structures collapse when one segment is swallowed and their wreckage shrinks', () => {
+  for (const id of ['alps', 'toys', 'rome']) {
+    const city = new City(false, landscapeById(id));
+    try {
+      const chain = city.objects.find(prop => prop.chain && prop.chain.length >= 6)!.chain!;
+      assert.ok(chain, `${id}: connected structure`);
+      const first = chain[0], sizes = chain.map(prop => prop.footprint);
+      const gone = new Set([first]);
+      city.topple(first);
+      for (let i = 0; i < 80; i++) city.settle(.1, gone);
+      assert.ok(chain.slice(1).every((prop, i) => prop.footprint < sizes[i + 1] && prop.ruin === 1), `${id}: whole structure collapses`);
+      city.reset();
+      assert.deepEqual(chain.map(prop => prop.footprint), sizes, `${id}: reset restores the structure`);
+    } finally {
+      city.dispose();
+    }
+  }
+});

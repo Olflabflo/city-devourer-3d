@@ -138,6 +138,10 @@ function init(view: View) {
 
   function simulate(dt: number) {
     city.drive(dt, unavailable);
+    for (const prop of city.settle(dt, unavailable)) {
+      view.burst(prop.x, prop.z, prop.tier >= 4);
+      shake = Math.max(shake, prop.fall ? .12 : .3);
+    }
     const axis = input.read();
     const speed = 11.4 + Math.min(radius, 8) * .36;
     // Match the ground projection of the camera's right and down directions.
@@ -185,6 +189,7 @@ function init(view: View) {
       unavailable.add(prop);
       boost = Math.max(boost, prop.building ? .42 : .26);
       falling.push({ prop, x: prop.x, z: prop.z, age: 0, duration: prop.building ? 1.04 : .22 + prop.tier * .075 });
+      city.topple(prop);
     }
     let gained = 0;
     for (let i = falling.length - 1; i >= 0; i--) {
@@ -201,8 +206,9 @@ function init(view: View) {
       const z = player.y + ox * Math.sin(turn) + oz * Math.cos(turn);
       const y = prop.y + Math.sin(progress * Math.PI) * (prop.building ? 0 : .36)
         - (prop.footprint * .58 + .35) * progress ** 2;
-      const collapse = prop.building ? MathUtils.smoothstep(t,.07,.59) : 0;
-      pose(prop, x, y, z, progress * .5, Math.sin(progress * Math.PI) * .22, 1 - progress ** 1.35, undefined, collapse);
+      const ruin = prop.ruin ?? 0;
+      const collapse = Math.max(prop.building ? MathUtils.smoothstep(t,.07,.59) : 0, prop.fall ? 0 : ruin * .55);
+      pose(prop, x, y, z, progress * .5, Math.sin(progress * Math.PI) * .22 + (prop.tilt ?? 0) * ruin, 1 - progress ** 1.35, undefined, collapse);
       if (t < 1) continue;
       falling.splice(i, 1);
       const result = city.finishPickup(prop);

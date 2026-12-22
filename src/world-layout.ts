@@ -54,7 +54,7 @@ type Theme = {
 const earthy = { fence:'fence', litter:['stone', 'bush'], crops:['crop', 'crop', 'fruit'], verge:['oak', 'lamppost', 'bush'] };
 const themes: Partial<Record<Landscape['id'], Theme>> = {
   alps: { ...earthy, quarters:['forest','village','lake','pasture','forest','giant','farm','forest','castle','village','giant','pasture','forest','lake'],
-    trees:['snow-fir','fir','oak','fir'], house:'cabin', fence:'fence', animals:['cow','goat','sheep','goat'], giants:['cable-car','chapel','summit-cross','giant-tree'], barn:'heustadel',
+    trees:['snow-fir','fir','oak','fir'], house:'cabin', fence:'fence', animals:['cow','goat','sheep','goat'], giants:['chapel','summit-cross','giant-tree','heustadel'], barn:'heustadel',
     stall:'stall', cargo:['cheese','barrel','haystack'], litter:['stone','sapling','stone','cheese','stone','sapling','stone'], verge:['fir','lamppost','fence'] },
   sahara: { ...earthy, quarters:['village','forest','plaza','giant','village','park','forest','plaza','giant','village'],
     trees:['palm'], house:'cabin', fence:'fence-stone', giants:['balloon','dune','windmill'], stall:'stall', litter:['jar','stone'],
@@ -104,7 +104,27 @@ export const spawn = [0, startZ * mapScale] as const;
 /** A moving actor: either an ellipse (rx, rz) or, when `path` is set, a walk back and forth along a polyline. */
 export type Patrol = { x: number; z: number; rx: number; rz: number; speed: number; phase: number; stride?: boolean; hover?: number;
   path?: number[]; pause?: number };
-type ObjectPlan = { x: number; z: number; tier: number; radius: number; points: number; yaw: number; name: string; pieces: Piece[]; patrol?: Patrol; landmark?: boolean };
+type ObjectPlan = { x: number; z: number; tier: number; radius: number; points: number; yaw: number; name: string; pieces: Piece[]; patrol?: Patrol; landmark?: boolean;
+  /** Connected structures: segments of one chain collapse together. */ chain?: number; link?: number; fall?: number };
+/** A long structure made of joined segments; `step` is the spacing in footprints, `post` an optional support between segments. */
+type ChainSpec = { span: string; size: number; step: number; count: number; post?: string; postSize?: number; fall?: number };
+const cable: ChainSpec = { span:'cable-span', size:4.2, step:1.9, count:8, post:'pylon', postSize:1.38 };
+const chainKinds: Partial<Record<Landscape['id'], ChainSpec[]>> = (() => {
+  const colonnade = { span:'colonnade', size:3, step:1.9, count:6 };
+  const pipeline = { span:'pipeline', size:3, step:1.9, count:7 };
+  const monorail = { span:'monorail', size:3.6, step:1.9, count:7 };
+  const bridge = { span:'rope-bridge', size:3, step:1.9, count:6 };
+  const wall = { span:'wall', size:2.6, step:1.92, count:8 };
+  const hedge = { span:'hedge', size:2.2, step:1.88, count:8 };
+  const domino = { span:'domino', size:1, step:2.6, count:22, fall:1.45 };
+  return {
+    alps:[cable, { ...cable, count:6 }, wall], sahara:[colonnade, colonnade, wall], amazon:[bridge, bridge, bridge], arctic:[pipeline, pipeline, pipeline],
+    volcano:[pipeline, wall, pipeline], cargo:[pipeline, pipeline, monorail], pirate:[bridge, bridge, bridge], venice:[colonnade, bridge, colonnade],
+    egypt:[colonnade, colonnade, wall], rome:[{ span:'aqueduct', size:4.4, step:1.95, count:6 }, colonnade, colonnade], castle:[wall, wall, wall, wall],
+    bazaar:[colonnade, colonnade, bridge], ants:[bridge, bridge, domino], garden:[hedge, hedge, domino], toys:[domino, domino, domino, monorail],
+    mars:[pipeline, monorail, pipeline], ring:[monorail, pipeline, monorail], neon:[monorail, monorail, monorail], alien:[monorail, pipeline, monorail],
+  };
+})();
 type WorldPlan = { scenery: Piece[]; objects: ObjectPlan[]; greenPlots: Piece[]; isLand(x: number, z: number): boolean };
 const modelSizes: readonly [number, string][] = [
   [.29, 'seed drop clip screw nut shell starfish pencil fruit stone jar urn battery crop'],
@@ -343,6 +363,7 @@ export function planWorld(world: Landscape): WorldPlan {
     if (!local) throw new Error(`Missing land palette for ${world.name}`);
     return [local];
   };
+  let chainTag: { chain?: number; link?: number; fall?: number } = {};
   const add = (x: number, z: number, tier: number, yaw = 0, name?: string, patrol?: Patrol, landmark = false, sway = false, scale = 0) => {
     if (Math.abs(x) > 99 || Math.abs(z) > 99) return false;
     if (!name) {
@@ -355,6 +376,7 @@ export function planWorld(world: Landscape): WorldPlan {
     x *= mapScale;
     z *= mapScale;
     for (const other of occupied.near(x,z,radius + 12.35 + .35)) {
+      if (chainTag.chain !== undefined && other.chain === chainTag.chain) continue;
       if ((x - other.x) ** 2 + (z - other.z) ** 2 < (radius + other.radius + .35) ** 2) return false;
     }
     if (patrol) patrol = { ...patrol, x:patrol.x * mapScale, z:patrol.z * mapScale,
@@ -366,7 +388,7 @@ export function planWorld(world: Landscape): WorldPlan {
       const phase = (x * .37 + z * .61) % (Math.PI * 2);
       pieces = pieces.map(p => p.shape === 'blob' ? p : { ...p, motion:{ kind:'sway', phase } });
     }
-    const object = { x, z, tier, radius, yaw, name, points:points[tier - 1], patrol, landmark, pieces };
+    const object = { x, z, tier, radius, yaw, name, points:points[tier - 1], patrol, landmark, pieces, ...chainTag };
     objects.push(object);
     occupied.add(object);
     return true;
@@ -546,6 +568,32 @@ export function planWorld(world: Landscape): WorldPlan {
     const pad = waterMap && !onLand(x,z);
     if (!pad) fenceBox(x,z,19,17,yaw,kind === 'green' ? theme.fence : sciFi || theme.cargo ? 'fence-metal' : theme.fence);
   }
+  // Long connected structures (cable cars, aqueducts, walls, bridges, dominoes) that fall apart together.
+  const isFree = (x: number, z: number, radius: number) => {
+    if (Math.abs(x) > 92 || Math.abs(z) > 92 || Math.hypot(x, z - startZ) < 16) return false;
+    for (const other of occupied.near(x * mapScale, z * mapScale, radius + 12.7))
+      if ((x * mapScale - other.x) ** 2 + (z * mapScale - other.z) ** 2 < (radius + other.radius + .35) ** 2) return false;
+    return true;
+  };
+  for (const [number, spec] of (chainKinds[id] ?? []).entries()) {
+    const spacing = spec.size * spec.step / mapScale;
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const yaw = random() * Math.PI, x0 = (random() * 2 - 1) * 80, z0 = (random() * 2 - 1) * 80;
+      const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+      const at = (i: number): Point => [x0 + dx * spacing * (i - spec.count / 2), z0 + dz * spacing * (i - spec.count / 2)];
+      const spans = Array.from({ length: spec.count }, (_, i) => at(i + .5));
+      const posts = spec.post ? Array.from({ length: spec.count + 1 }, (_, i) => at(i)) : [];
+      if (!spans.every(([x, z]) => isFree(x, z, spec.size * .7)) || !posts.every(([x, z]) => isFree(x, z, spec.postSize!))) continue;
+      if (waterMap && !spans.some(([x, z]) => onLand(x, z))) continue;
+      let link = 0;
+      for (let i = 0; i <= spec.count; i++) {
+        if (spec.post) { chainTag = { chain:number, link:link++, fall:spec.fall }; add(...posts[i], 4, yaw, spec.post, undefined, false, false, spec.postSize); }
+        if (i < spec.count) { chainTag = { chain:number, link:link++, fall:spec.fall }; add(...spans[i], 5, yaw, spec.span, undefined, false, false, spec.size); }
+      }
+      chainTag = {};
+      break;
+    }
+  }
   const quarterSites: Point[] = [];
   for (let gx = -84; gx <= 84; gx += 24) for (let gz = -84; gz <= 84; gz += 24) {
     const x = gx + (random() - .5) * 4, z = gz + (random() - .5) * 4;
@@ -567,7 +615,8 @@ export function planWorld(world: Landscape): WorldPlan {
   const sites = waterMap && id !== 'reef' ? quarterSites.slice(0, 7) : quarterSites;
   let giants = 0;
   for (const [index, [x, z]] of sites.entries()) {
-    const kind = pick(theme.quarters, index);
+    // Every third quarter is a big set piece; the rest follow the world's mix.
+    const kind: QuarterKind = index % 3 === 1 && theme.giants.length ? 'giant' : pick(theme.quarters, index - Math.floor(index / 3));
     const yaw = pick([0, Math.PI / 2, 0, -Math.PI / 2], index) + (random() - .5) * .16;
     if (waterMap && id !== 'reef') addSurface(piece(world.detail, x, .058, z, 26, .04, 26, 'pole', yaw), land);
     if (kind === 'forest') {
@@ -710,8 +759,14 @@ export function planWorld(world: Landscape): WorldPlan {
       addPatrol(...local(x, z, yaw, -7, 0), index, { path:[...local(x, z, yaw, -7.5, 0), ...local(x, z, yaw, 7.5, 0)] });
     } else {
       // A big set piece that can only be swallowed late, framed by decoration.
-      const giant = pick(theme.giants.length ? theme.giants : [theme.house], giants++);
-      add(x, z, 6, yaw, giant, undefined, false, false, giant === 'balloon' ? 3.2 : giant === 'cable-car' ? 7 : 5);
+      const pool = theme.giants.length ? theme.giants : [theme.house];
+      const giant = pick(pool, Math.floor(random() * pool.length) + giants++ * 0);
+      add(x, z, 6, yaw, giant, undefined, false, false, (giant === 'balloon' ? 3.2 : 5) * (.85 + random() * .4));
+      // Smaller relatives nearby give the quarter a range of sizes to grow through.
+      for (let k = 0; k < 2; k++) {
+        const angle = yaw + k * Math.PI + .6, small = pick(pool, index + k + 1);
+        add(x + Math.cos(angle) * 8.5, z + Math.sin(angle) * 8.5, k ? 4 : 5, angle, small, undefined, false, false, (small === 'balloon' ? 1.6 : 2.2) + k * .9 * random());
+      }
       for (let i = 0; i < 12; i++) {
         const angle = i * Math.PI / 6;
         add(x + Math.cos(angle) * 9, z + Math.sin(angle) * 9, i % 3 ? 1 : 2, angle, i % 3 ? pick(theme.litter, i) : pick(theme.verge, i));
