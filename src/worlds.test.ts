@@ -54,8 +54,9 @@ test('models tied to a setting do not leak into incompatible worlds', () => {
 
 test('the Viking waterfront uses longhouses on land and longboats on water', () => {
   const plan = planWorld(landscapeById('viking'));
-  const land = plan.objects.filter(prop => prop.tier >= 4 && prop.name !== 'massif' && plan.isLand(prop.x, prop.z));
-  const water = plan.objects.filter(prop => prop.tier >= 3 && !plan.isLand(prop.x, prop.z));
+  // Connected structures (palisades, bridges) are not homes or boats.
+  const land = plan.objects.filter(prop => prop.tier >= 4 && prop.chain === undefined && prop.name !== 'massif' && plan.isLand(prop.x, prop.z));
+  const water = plan.objects.filter(prop => prop.tier >= 3 && prop.chain === undefined && !plan.isLand(prop.x, prop.z));
   assert.ok(land.some(prop => prop.name === 'longhouse'));
   assert.ok(land.every(prop => prop.name === 'longhouse'));
   assert.ok(water.length > 0);

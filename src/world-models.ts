@@ -1542,6 +1542,10 @@ Object.assign(catalog, {
     ...[-1, 1].flatMap(k => [m(straw, 0, 1.05, k * .45, 4, .03, .03, 'box'), m(darkWood, -2, .6, k * .45, .12, 1.2, .12, 'pole'), m(darkWood, 2, .6, k * .45, .12, 1.2, .12, 'pole')]),
     ...range(5).flatMap(i => [-1, 1].map(k => m(straw, -1.6 + i * .8, .8, k * .45, .02, .5, .02, 'box'))), m(a, 1.9, 1.3, .45, .3, .16, .02, 'box'),
   ],
+  palisade: (a: number) => [
+    ...range(9).flatMap(i => [m(i % 2 ? wood : 0x8a5a32, -1.78 + i * .445, .9, 0, .4, 1.8, .4, 'pole'), m(i % 2 ? lightWood : plank, -1.78 + i * .445, 1.95, 0, .4, .3, .4, 'cone')]),
+    ...[.5, 1.4].map(y => m(darkWood, 0, y, .22, 4, .1, .06, 'box')), m(a, .9, 1.25, .26, .5, .5, .03, 'hex'), m(white, .9, 1.25, .28, .25, .25, .02, 'hex'),
+  ],
   domino: (a: number) => [
     g(white, 0, 1, 0, .25, 2, 1, 'rbox'), m(ink, .13, 1, 0, .01, .04, .8, 'box'),
     ...[[.5, .25], [1.5, -.25], [1.5, .25]].map(([y, z]) => m(ink, .13, y, z, .01, .14, .14, 'sphere')), m(a, -.13, 1, 0, .01, 1.6, .7, 'box'),

@@ -122,6 +122,7 @@ const chainKinds: Partial<Record<Landscape['id'], ChainSpec[]>> = (() => {
     volcano:[pipeline, wall, pipeline], cargo:[pipeline, pipeline, monorail], pirate:[bridge, bridge, bridge], venice:[colonnade, bridge, colonnade],
     egypt:[colonnade, colonnade, wall], rome:[{ span:'aqueduct', size:4.4, step:1.95, count:6 }, colonnade, colonnade], castle:[wall, wall, wall, wall],
     bazaar:[colonnade, colonnade, bridge], ants:[bridge, bridge, domino], garden:[hedge, hedge, domino], toys:[domino, domino, domino, monorail],
+    viking:[{ span:'palisade', size:2.6, step:1.92, count:8 }, { span:'palisade', size:2.6, step:1.92, count:6 }, bridge], reef:[colonnade, colonnade, colonnade],
     mars:[pipeline, monorail, pipeline], ring:[monorail, pipeline, monorail], neon:[monorail, monorail, monorail], alien:[monorail, pipeline, monorail],
   };
 })();
@@ -132,7 +133,7 @@ const modelSizes: readonly [number, string][] = [
   [.72, 'planter ant beetle fish walker woman roman roman-woman robot coral solar wrench toolbox'],
   [1.05, 'leaf palm fir crystal kelp column obelisk statue buoy supply keyboard basket'],
   [.25, 'lamppost'], [.45, 'sheep bush'], [.7, 'bench haystack cow'], [.9, 'fence fence-stone fence-metal well'],
-  [1.1, 'hedge'], [.3, 'sugar berry aphid cheese'], [.4, 'marmot'], [.6, 'goat'], [2.8, 'heustadel'], [3.4, 'summit-cross'], [4.2, 'cable-car'], [.5, 'penguin carpet twig'], [.7, 'seal spice-sacks reed lantern-post'], [.95, 'polar-bear sled camel-rider statue cypress snow-fir'],
+  [1.1, 'hedge'], [.3, 'sugar berry aphid cheese'], [.4, 'marmot'], [.6, 'goat'], [2.8, 'heustadel'], [3.4, 'summit-cross'], [4.2, 'cable-car'], [.5, 'penguin carpet twig'], [2.6, 'palisade'], [.7, 'seal spice-sacks reed lantern-post'], [.95, 'polar-bear sled camel-rider statue cypress snow-fir'],
   [1.4, 'chariot felucca tent mushroom-big'], [2.4, 'igloo'], [3.6, 'sphinx aqueduct'], [1.35, 'oak wall'], [1.7, 'balloon'], [3.1, 'windmill barn chapel lighthouse'], [4.8, 'ferris-wheel giant-tree'],
   [1.55, 'handcart cart carriage rover train drone longboat sail arch stall flower root vise tug'],
   [2.7, 'awning cabin stilt longhouse palazzo tower shuttle module dome airlock temple dune ridge'],
@@ -584,7 +585,7 @@ export function planWorld(world: Landscape): WorldPlan {
       const spans = Array.from({ length: spec.count }, (_, i) => at(i + .5));
       const posts = spec.post ? Array.from({ length: spec.count + 1 }, (_, i) => at(i)) : [];
       if (!spans.every(([x, z]) => isFree(x, z, spec.size * .7)) || !posts.every(([x, z]) => isFree(x, z, spec.postSize!))) continue;
-      if (waterMap && !spans.some(([x, z]) => onLand(x, z))) continue;
+      if (waterMap && id !== 'reef' && !spans.some(([x, z]) => onLand(x, z))) continue;
       let link = 0;
       for (let i = 0; i <= spec.count; i++) {
         if (spec.post) { chainTag = { chain:number, link:link++, fall:spec.fall }; add(...posts[i], 4, yaw, spec.post, undefined, false, false, spec.postSize); }
