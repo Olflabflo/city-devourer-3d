@@ -1,6 +1,6 @@
 # Projektstand – City Devourer 3D
 
-Stand: 8. Dezember 2026 · Branch `claude/project-thread-8jb1nt` (PR #4) · Spielcode aus Preview #1 plus WP-08-Grafik
+Stand: 22. Dezember 2026 · Branch `claude/project-thread-8jb1nt` (PR #4) · Spielcode aus Preview #1 plus WP-08-Grafik
 
 City Devourer 3D ist ein statisch ausgeliefertes WebGL-Arcadespiel für Desktop und Smartphone. Eine Version ist auf [Netlify](https://city-devourer-3d.netlify.app/) öffentlich spielbar. Quellcode und Produktionsbranch liegen im [Spielrepository](https://github.com/Olflabflo/city-devourer-3d).
 
@@ -26,6 +26,7 @@ Legende: ✓ belegt abgeschlossen, ● aktiv, ○ geplant, ! blockiert, ? ungekl
 
 - **Stufe 1 und 2 (8. Dezember):** Neue Modelle für alle 21 Welten aus `src/world-models.ts`, `src/shapes.ts` und `src/harbor-models.ts`, weicheres Licht (`src/look.ts`), Materialien matt, glänzend, leuchtend und Kontaktschatten. Vorher/Nachher-Mockups aus `mockups/`.
 - **Stufe 3 (8. Dezember, D07):** Der Spielstand aus Preview #1 ist die Basis. Keine Stufensperre: Jedes Objekt, das ins Loch passt, fällt hinein. Rund 1.900 Objekte je Karte. `src/landscapes.ts` trennt Layout-Namen (`models`) von den gezeichneten Modellen je Welt (`looks`). Neue Viertel zwischen den Wegen: Dörfer, Felder (Sci-Fi: Solarfelder), Parks mit Teich und wiegenden Bäumen, Burgen in Alpen, Burg und Basar, Inseln auf Wasserkarten. Kleinteile mit Low-Poly-Geometrie, etwa 250 statt 1.000 Draw Calls.
+- **Stufe 4 (22. Dezember, Feedback Flo):** Karten in logische Viertel gegliedert (Wald, Dorf, Hof, Weide, Park, Burg, Platz, Lager, Riesenobjekt) mit Themen je Welt in `src/world-layout.ts`. Kleinteile in Reihen neben Häusern und Bäumen statt verstreut, Bezirke eingezäunt. Neue Modelle: Zäune, Mauern, Hecken, Bäume, Tiere, Windmühle, Scheune, Kapelle, Riesenrad, Leuchtturm, Ballon sowie eigene Objekte für Arktis, Rom, Ägypten, Seidenstraße und Ameisenbau. Bewegte Figuren laufen Wege (`Patrol.path`) mit Pausen statt Kreise. Neues Loch-Shader mit Akkretionsscheibe, Objekte wirbeln hinein. Offen: Garten und Alien liegen bei rund 2 Mio. Dreiecken (Handy prüfen).
 - **Nachweis:** `npm test` 21 von 21, `npm run build` erfolgreich, Chromium mit WebGL 2 (SwiftShader) für mehrere Karten ohne Konsolenfehler. [PR #4](https://github.com/Olflabflo/city-devourer-3d/pull/4) · [Deploy Preview 4](https://deploy-preview-4--city-devourer-3d.netlify.app/). Kein Produktions-Deploy (D06).
 - **Offen:** Abnahme durch den Nutzer, Bildrate auf einem echten Smartphone (R-05).
 
@@ -62,7 +63,7 @@ Keine.
 
 | Paket | Revision / Arbeitsbaum | Prüfung | Ergebnis |
 | --- | --- | --- | --- |
-| WP-08 | PR #4, 8. Dezember 2026 | `npm test`, `npm run build`, Chromium mit WebGL 2 | 21 von 21 bestanden, Build erfolgreich, Stichproben ohne Konsolenfehler |
+| WP-08 | PR #4, 22. Dezember 2026 | `npm test`, `npm run build`, Chromium mit WebGL 2 | 21 von 21 bestanden, Build erfolgreich, Stichproben ohne Konsolenfehler |
 | WP-06 | Arbeitsbaum, 6. Dezember 2026 | `npm test`, `npm run build`, Chromium mit WebGL 2 über alle Karten | 7 von 7 bestanden, Build erfolgreich, 21 Karten ohne Fehler, Build enthält „Polarhütten“ |
 | Projekt-Check | 512266b, 5. Dezember 2026 | `npm test` | 7 von 7 bestanden |
 | Projekt-Check | 512266b, 5. Dezember 2026 | `npm run build` | Erfolgreich. Bekannte Warnung: JS-Chunk über 500 kB |
