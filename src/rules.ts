@@ -1,6 +1,7 @@
 export const duration = 120;
-export const thresholds = [0, 45, 140, 345, 690, 1200];
-export const radii = [1.28, 2.05, 3.28, 5.1, 7.15, 10.2];
+export const thresholds = [0, 72, 270, 900, 2700, 7200, 15500];
+export const radii = [1.28, 1.72, 2.4, 3.7, 5.65, 8.8, 14.4];
+export const maximumRadius = radii[radii.length - 1];
 export type Mode = 'timed' | 'endless';
 
 export function stage(score: number) {
@@ -11,14 +12,22 @@ export function stage(score: number) {
 export function targetRadius(score: number) {
   const index = stage(score) - 1;
   const next = thresholds[index + 1];
-  if (next === undefined) return radii[index] + 6 * (1 - Math.exp(-(score - thresholds[index]) / 3000));
+  if (next === undefined) return maximumRadius;
   const progress = (score - thresholds[index]) / (next - thresholds[index]);
-  return radii[index] + (radii[index + 1] - radii[index]) * progress * .32;
+  return radii[index] + (radii[index + 1] - radii[index]) * progress ** (index === 0 ? 1 : 1.35);
 }
 
-export function fits(level: number, tier: number, radius: number, footprint: number, distanceSquared: number) {
-  const clearance = radius - footprint;
-  return level >= tier && clearance > 0 && distanceSquared <= clearance ** 2;
+export function pickupReach(radius: number, footprint = radius) {
+  return radius + Math.min(.52, footprint * .4);
+}
+
+export function fits(radius: number, footprint: number, distanceSquared: number) {
+  return footprint <= radius && distanceSquared <= pickupReach(radius, footprint) ** 2;
+}
+
+export function canFracture(score: number, radius: number, footprint: number, distanceSquared: number) {
+  if (score < thresholds[thresholds.length - 1] || radius < maximumRadius || footprint <= maximumRadius) return false;
+  return distanceSquared <= (footprint + radius * .72) ** 2;
 }
 
 export function timeLeft(mode: Mode, elapsed: number) {
@@ -62,3 +71,5 @@ export class Grid<T extends { x: number; z: number }> {
     }
   }
 }
+
+

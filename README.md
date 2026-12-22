@@ -25,7 +25,7 @@ npm run preview
 - Mit Pause, P oder Escape pausieren und fortsetzen.
 - Wähle im Hauptmenü eine Landschaft aus Erde, Wasser, Geschichte, Miniatur oder Science-Fiction.
 - Im Zeitmodus bleiben 120 Sekunden für einen möglichst hohen Score. Im Endlosmodus endet die Partie, sobald alle Sammelobjekte verschluckt wurden.
-- Die Stufe und der Durchmesser begrenzen, welche Objekte ins Loch passen. Das HUD zeigt das nächste Ziel.
+- Alles, was nach Grundfläche und Position in das Loch passt, fällt hinein. Die Wachstumsstufe bestimmt nur die Größe des Lochs. Das HUD zeigt das nächste Ziel.
 - Highscores werden pro Landschaft und Modus auf dem jeweiligen Browser gespeichert. Der Ton lässt sich jederzeit umschalten.
 
 ## Aufbau
