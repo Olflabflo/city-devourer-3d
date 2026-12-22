@@ -9,16 +9,28 @@ const holeShader = new T.ShaderMaterial({
   vertexShader: `varying vec2 at;
     void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `varying vec2 at; uniform float time; uniform float boost; uniform vec3 rimColor;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main() {
       float r = length(at);
-      float edge = 1.0 - smoothstep(.984, 1.017, r);
-      float rim = exp(-pow((r - 1.002) * 63.0, 2.0));
-      float reflection = exp(-max(0.0, r - 1.02) * 14.0) * (1.0 - smoothstep(1.09, 1.32, r));
       float angle = atan(at.y, at.x);
-      float light = .68 + .24 * cos(angle - .7) + .08 * sin(time * 2.0 + angle * 4.0);
-      vec3 color = mix(vec3(.002,.003,.005), rimColor * (light + boost * .55),
-        max(rim, smoothstep(1.,1.075,r) * .72));
-      gl_FragColor = vec4(color, max(edge, max(rim, reflection * (.20 + boost * .40))));
+      // Inside: a funnel that falls off into darkness, with faint spiral filaments drawn inwards.
+      float swirl = angle * 3.0 + 7.5 * log(max(r, .04)) + time * 2.6;
+      float arms = pow(.5 + .5 * sin(swirl), 5.0);
+      float wall = smoothstep(.55, .99, r);
+      vec3 inside = mix(vec3(.0), rimColor * .30, wall * wall) + rimColor * arms * wall * (.10 + .16 * boost);
+      inside *= .55 + .45 * smoothstep(.0, .5, r);
+      // The event horizon: a crisp glowing ring that pulses when something falls in.
+      float rim = exp(-pow((r - 1.0) * 46.0, 2.0)) * (1.0 + .18 * sin(angle * 6.0 - time * 5.0) + boost * 1.2);
+      // Outside: an accretion disc of spiralling light that thins out with distance.
+      float disc = (1.0 - smoothstep(1.0, 1.62, r)) * step(1.0, r);
+      float spiral = pow(.5 + .5 * sin(angle * 4.0 - 9.0 * log(r) + time * 3.4), 3.0);
+      float sparkle = step(.985, hash(floor(vec2(angle * 18.0 - time * 3.0, r * 22.0))));
+      float glow = disc * (.22 + .58 * spiral + .9 * sparkle) * (.55 + boost * .9);
+      float shadow = (1.0 - smoothstep(1.0, 1.9, r)) * step(1.0, r) * .38;
+      vec3 color = r < 1.0 ? inside : rimColor * glow * 1.6;
+      color += rimColor * rim * 1.4 + vec3(1.0) * rim * .35;
+      float alpha = r < 1.0 ? 1.0 : clamp(max(glow, shadow) + rim, 0.0, 1.0);
+      gl_FragColor = vec4(color, alpha * (1.0 - smoothstep(2.1, 2.35, r)));
       #include <colorspace_fragment>
     }`,
 });

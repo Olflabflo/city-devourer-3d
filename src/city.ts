@@ -125,6 +125,18 @@ const tree = (large: boolean) => harborModels.tree(large).map(toPart);
 const bench = () => harborModels.bench().map(toPart);
 const car = (truck: boolean, color: number) => harborModels.car(truck, color).map(toPart);
 
+const lengths = new WeakMap<Patrol, number>();
+function pathLength(route: Patrol) {
+  let length = lengths.get(route);
+  if (length === undefined) {
+    const path = route.path!;
+    length = 0;
+    for (let i = 2; i < path.length; i += 2) length += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]);
+    lengths.set(route, length);
+  }
+  return length;
+}
+
 export class City {
   readonly root = new T.Group();
   readonly grid = new Grid<Prop>();
@@ -467,6 +479,39 @@ export class City {
     }
     for (const car of this.traffic) {
       if (unavailable.has(car)) continue;
+      if (car.patrol?.path) {
+        // Walk to the end of the route, pause, and walk back, like someone running errands.
+        const route = car.patrol;
+        const path = route.path!;
+        const length = pathLength(route);
+        const pause = route.pause ?? 1.2;
+        const cycle = 2 * length / route.speed + 2 * pause;
+        let t = ((this.travel + route.phase * cycle / (Math.PI * 2)) % cycle + cycle) % cycle;
+        let resting = false, forward = true;
+        if (t < length / route.speed) t *= route.speed;
+        else if ((t -= length / route.speed) < pause) { t = length; resting = true; }
+        else if ((t -= pause) < length / route.speed) { t = length - t * route.speed; forward = false; }
+        else { t = 0; resting = true; }
+        let x = path[0], z = path[1], dx = 1, dz = 0;
+        for (let i = 2; i < path.length; i += 2) {
+          const sx = path[i] - path[i - 2], sz = path[i + 1] - path[i - 1];
+          const segment = Math.hypot(sx, sz);
+          dx = sx / (segment || 1); dz = sz / (segment || 1);
+          if (t <= segment || i === path.length - 2) {
+            const f = Math.min(1, t / (segment || 1));
+            x = path[i - 2] + sx * f; z = path[i - 1] + sz * f;
+            break;
+          }
+          t -= segment;
+        }
+        this.grid.move(car, x, z);
+        if (!forward) { dx = -dx; dz = -dz; }
+        if (!resting) car.angle = Math.atan2(-dz, dx);
+        const step = resting ? 0 : route.stride ? Math.sin(this.travel * 11 + route.phase) : Math.sin(this.travel * 2.5 + route.phase);
+        pose(car, car.x, car.y + Math.abs(step) * (route.stride ? .07 : .12) + (route.hover ?? 0) * (1 + .15 * Math.sin(this.travel * 1.3 + route.phase)),
+          car.z, 0, step * (route.stride ? .06 : .1), 1, resting ? undefined : this.travel + route.phase);
+        continue;
+      }
       if (car.patrol) {
         const route = car.patrol;
         const t = route.phase + this.travel * route.speed;

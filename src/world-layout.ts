@@ -1,5 +1,5 @@
 import type { Landscape } from './landscapes.ts';
-import { model, piece, type Piece } from './world-models.ts';
+import { model, piece, shade, type Piece } from './world-models.ts';
 import { Grid } from './rules.ts';
 import { districts } from './districts.ts';
 
@@ -43,25 +43,77 @@ const layouts: Record<Exclude<Landscape['layout'], 'grid'>, Layout> = {
 
 export const mapScale = .8;
 const startZ = 11.25;
-const parkTrees: Record<Exclude<Landscape['id'], 'harbor'>, string> = {
-  alps:'fir', sahara:'palm', amazon:'palm', arctic:'fir', volcano:'fir', sail:'palm', cargo:'palm', pirate:'palm',
-  reef:'coral', venice:'planter', icebreaker:'fir', egypt:'palm', rome:'planter', greece:'planter', castle:'fir',
-  viking:'fir', bazaar:'palm', ants:'leaf', garden:'flower', picnic:'flower', bench:'planter', toys:'toy', desk:'planter',
-  moon:'planter', mars:'planter', ring:'planter', neon:'planter', alien:'flower', orbit:'planter',
+type QuarterKind = 'forest' | 'village' | 'farm' | 'pasture' | 'park' | 'castle' | 'plaza' | 'yard' | 'giant';
+/** What a world builds its quarters from. Names are layout names or catalog models. */
+type Theme = {
+  quarters: QuarterKind[];
+  trees: string[]; house: string; fence: string; litter: string[];
+  crops?: string[]; animals?: string[]; giants: string[]; barn?: string;
+  stall?: string; cargo?: string[]; verge: string[]; plazaCenter?: string; trough?: string; lawn?: number;
 };
-const villageHouses: Partial<Record<Landscape['id'], string>> = {
-  volcano:'cabin', castle:'cabin', pirate:'cabin', sail:'cabin', cargo:'crane', venice:'palazzo', ants:'leaf', garden:'flower', toys:'tower', neon:'tower', alien:'flower',
+const earthy = { fence:'fence', litter:['stone', 'bush'], crops:['crop', 'crop', 'fruit'], verge:['oak', 'lamppost', 'bush'] };
+const themes: Partial<Record<Landscape['id'], Theme>> = {
+  alps: { ...earthy, quarters:['forest','village','pasture','forest','farm','castle','giant','village','forest','pasture','park','giant','forest'],
+    trees:['fir','oak','fir','sapling'], house:'cabin', fence:'fence', animals:['cow','sheep','sheep'], giants:['chapel','windmill','giant-tree','barn'], barn:'barn',
+    litter:['stone','bush','sapling'], verge:['fir','lamppost','fence'] },
+  sahara: { ...earthy, quarters:['village','forest','plaza','giant','village','park','forest','plaza','giant','village'],
+    trees:['palm'], house:'cabin', fence:'fence-stone', giants:['balloon','dune','windmill'], stall:'stall', litter:['jar','stone'],
+    verge:['palm','jar','lamppost'], plazaCenter:'well' },
+  amazon: { ...earthy, quarters:['forest','forest','village','forest','giant','park','forest','village','giant','forest'],
+    trees:['palm','oak','palm','bush'], house:'stilt', fence:'fence', giants:['giant-tree','banyan'], litter:['seed','bush','leaf'], verge:['palm','bush'] },
+  arctic: { quarters:['village','yard','pasture','forest','giant','village','pasture','forest'], trees:['snow-fir','ice','snow-fir'], house:'igloo', fence:'fence-metal',
+    animals:['penguin','penguin','seal','polar-bear'], trough:'supply', lawn:0xdcecf4, giants:['lighthouse','station'], cargo:['supply','sled','crate','barrel'], litter:['ice','stone'], verge:['beacon','snow-fir'] },
+  volcano: { ...earthy, quarters:['forest','village','giant','forest','yard','giant','village','forest','giant'], trees:['fir','crystal','fir'],
+    house:'cabin', fence:'fence-stone', giants:['peak','lighthouse'], cargo:['crate','barrel'], litter:['stone','crystal'], verge:['crystal','lamppost'] },
+  cargo: { quarters:['yard','yard','village','giant','yard','park'], trees:['oak'], house:'crane', fence:'fence-metal', giants:['lighthouse'],
+    cargo:['crate','barrel','supply'], litter:['crate','rope'], verge:['lamppost','bollard'] },
+  pirate: { ...earthy, quarters:['village','forest','giant','park','village','forest'], trees:['palm'], house:'cabin', fence:'fence',
+    giants:['lighthouse'], litter:['barrel','chest'], verge:['palm','barrel'] },
+  reef: { quarters:['forest','forest','giant','forest','park'], trees:['coral','kelp','coral'], house:'coral', fence:'fence-stone',
+    giants:['wreck'], litter:['shell','starfish'], verge:['coral','shell'] },
+  venice: { ...earthy, quarters:['plaza','village','park','plaza','giant'], trees:['planter'], house:'palazzo', fence:'fence-stone',
+    giants:['lighthouse'], stall:'stall', litter:['jar','planter'], verge:['lamppost','planter'], plazaCenter:'well' },
+  egypt: { ...earthy, quarters:['forest','village','farm','plaza','giant','forest','farm','village','giant','pasture'], trees:['palm','reed','palm'], house:'adobe',
+    fence:'fence-stone', animals:['cow','camel-rider'], giants:['sphinx','obelisk','pyramid'], stall:'stall', litter:['jar','amphora','stone'], verge:['palm','reed','jar'], plazaCenter:'obelisk' },
+  rome: { ...earthy, quarters:['plaza','village','park','plaza','giant','farm','village','plaza','giant'], trees:['cypress','oak','cypress'], house:'house',
+    fence:'fence-stone', animals:['sheep'], giants:['aqueduct','temple','arch'], stall:'stall', litter:['amphora','urn','jar'], verge:['cypress','statue','lamppost'], plazaCenter:'statue' },
+  castle: { ...earthy, quarters:['castle','village','farm','forest','pasture','castle','giant','forest','village','pasture','park'], trees:['fir','oak'],
+    house:'cabin', fence:'fence', animals:['sheep','cow'], giants:['windmill','barn','chapel'], barn:'barn', litter:['barrel','stone','bush'], verge:['oak','fence'] },
+  bazaar: { ...earthy, quarters:['plaza','village','plaza','forest','giant','plaza','village','yard'], trees:['palm'], house:'tent', fence:'fence-stone',
+    giants:['caravan','balloon'], stall:'stall', cargo:['spice-sacks','carpet','jar'], litter:['jar','cloth','carpet'], verge:['palm','lantern-post'], plazaCenter:'well' },
+  ants: { quarters:['forest','pasture','village','giant','forest','park','pasture','forest','yard'], trees:['mushroom-big','leaf','root','mushroom-big'], house:'leaf', fence:'twig',
+    animals:['aphid'], trough:'drop', lawn:0x7fb04a, giants:['root','flower'], cargo:['seed','sugar','berry'], litter:['seed','drop','berry','sugar'], verge:['twig','seed','berry'] },
+  garden: { quarters:['forest','park','forest','giant','park','forest','village'], trees:['flower','leaf','bush'], house:'flower', fence:'hedge',
+    giants:['flower','giant-tree'], litter:['drop','seed'], verge:['flower','bush'] },
+  toys: { quarters:['village','yard','park','village','giant','yard'], trees:['toy'], house:'tower', fence:'fence', giants:['ferris-wheel','balloon'],
+    cargo:['brick','toy'], litter:['brick','toy'], verge:['toy','brick'] },
+  mars: { quarters:['village','yard','farm','giant','village','yard'], trees:['solar'], house:'module', fence:'fence-metal', crops:['solar'],
+    giants:['station','dome'], cargo:['supply','battery','beacon'], litter:['stone','battery'], verge:['beacon','lamppost'] },
+  ring: { quarters:['village','yard','farm','giant','yard'], trees:['planter'], house:'module', fence:'fence-metal', crops:['solar'],
+    giants:['station'], cargo:['supply','battery','panel'], litter:['battery','signal'], verge:['beacon','lamppost'] },
+  neon: { quarters:['village','plaza','yard','village','giant','plaza'], trees:['planter'], house:'tower', fence:'fence-metal',
+    giants:['neon','ferris-wheel'], stall:'sign', cargo:['crate','supply'], litter:['signal','beacon'], verge:['lamppost','sign'], plazaCenter:'sign' },
+  alien: { quarters:['forest','forest','park','giant','forest','village'], trees:['crystal','flower','crystal'], house:'flower', fence:'fence-metal',
+    giants:['spires','crystal'], litter:['seed','crystal'], verge:['crystal','flower'] },
 };
-const castles = new Set<string>(['alps', 'castle', 'bazaar']);
+themes.viking = { ...earthy, quarters:['village','forest','pasture','village'], trees:['fir'], house:'longhouse', animals:['sheep'],
+  giants:[], litter:['barrel','stone'], verge:['fir','fence'] };
+const fallbackTheme: Theme = { quarters:['forest','village','park'], trees:['fir'], house:'cabin', fence:'fence', giants:[], litter:['stone'], verge:['lamppost'] };
+
 export const spawn = [0, startZ * mapScale] as const;
-export type Patrol = { x: number; z: number; rx: number; rz: number; speed: number; phase: number; stride?: boolean; hover?: number };
+/** A moving actor: either an ellipse (rx, rz) or, when `path` is set, a walk back and forth along a polyline. */
+export type Patrol = { x: number; z: number; rx: number; rz: number; speed: number; phase: number; stride?: boolean; hover?: number;
+  path?: number[]; pause?: number };
 type ObjectPlan = { x: number; z: number; tier: number; radius: number; points: number; yaw: number; name: string; pieces: Piece[]; patrol?: Patrol; landmark?: boolean };
 type WorldPlan = { scenery: Piece[]; objects: ObjectPlan[]; greenPlots: Piece[]; isLand(x: number, z: number): boolean };
 const modelSizes: readonly [number, string][] = [
   [.29, 'seed drop clip screw nut shell starfish pencil fruit stone jar urn battery crop'],
   [.49, 'barrel sack chest crate rope bollard lily shield urchin cup paper cloth panel cutlery signal beacon sign brick toy ice'],
   [.72, 'planter ant beetle fish walker woman roman roman-woman robot coral solar wrench toolbox'],
-  [1.05, 'leaf palm fir crystal kelp column obelisk statue bench buoy supply keyboard basket'],
+  [1.05, 'leaf palm fir crystal kelp column obelisk statue buoy supply keyboard basket'],
+  [.25, 'lamppost'], [.45, 'sheep bush'], [.7, 'bench haystack cow'], [.9, 'fence fence-stone fence-metal well'],
+  [1.1, 'hedge'], [.3, 'sugar berry aphid'], [.5, 'penguin carpet twig'], [.7, 'seal spice-sacks reed lantern-post'], [.95, 'polar-bear sled camel-rider statue cypress snow-fir'],
+  [1.4, 'chariot felucca tent mushroom-big'], [2.4, 'igloo'], [3.6, 'sphinx aqueduct'], [1.35, 'oak wall'], [1.7, 'balloon'], [3.1, 'windmill barn chapel lighthouse'], [4.8, 'ferris-wheel giant-tree'],
   [1.55, 'handcart cart carriage rover train drone longboat sail arch stall flower root vise tug'],
   [2.7, 'awning cabin stilt longhouse palazzo tower shuttle module dome airlock temple dune ridge'],
   [4.3, 'cargo breaker galleon wreck crane arena peak iceberg banyan keep caravan station spires'],
@@ -69,27 +121,30 @@ const modelSizes: readonly [number, string][] = [
 ];
 const footprintByModel = new Map(modelSizes.flatMap(([radius, names]) => names.split(' ').map(name => [name, radius] as const)));
 const points = [6, 14, 28, 52, 90, 220];
+/** Footprint for world-specific models that have no shared size class. */
+const tierFootprint = [.34, .6, 1.05, 2.2, 3.4, 5.4];
 const accentWhite = 0xf3ebd7;
 const riverBlue = 0x3b8398;
 const fishColors = [0xf48955, 0x61bac2, 0xe2cda1];
 const toyColors = [0xe76343, 0x51a5bb, 0xe2a242, 0x7b63a0];
 const trafficByWorld: Record<Exclude<Landscape['id'], 'harbor'>, readonly string[]> = {
   alps:['walker','woman'], sahara:['walker','woman','carriage'], amazon:['walker','longboat','woman'],
-  arctic:['walker','rover','breaker'], volcano:['walker','woman'],
+  arctic:['walker','rover','breaker','penguin'], volcano:['walker','woman'],
   sail:['sail','galleon'], cargo:['cargo','walker','woman'], pirate:['longboat','galleon'],
   reef:['fish','buoy'], venice:['walker','longboat','woman'], icebreaker:['cargo','breaker'],
-  egypt:['woman','longboat','handcart','walker'], rome:['roman','handcart','roman-woman','carriage'],
+  egypt:['woman','felucca','handcart','camel-rider','walker'], rome:['roman','chariot','handcart','roman-woman','carriage'],
   greece:['woman','handcart','walker','carriage'], castle:['walker','carriage','woman','handcart'],
-  viking:['walker','longboat','handcart','woman'], bazaar:['walker','handcart','woman','carriage'],
-  ants:['ant','beetle'], garden:['beetle','ant'], picnic:['ant','beetle'], bench:['beetle'],
+  viking:['walker','longboat','handcart','woman'], bazaar:['walker','camel-rider','handcart','woman','carriage'],
+  ants:['ant','beetle','aphid'], garden:['beetle','ant'], picnic:['ant','beetle'], bench:['beetle'],
   toys:['toy','train'], desk:['ant','beetle'],
   moon:['robot','rover','shuttle','drone'], mars:['robot','drone','shuttle','robot'],
   ring:['robot','drone','shuttle'], neon:['walker','drone','robot','shuttle'],
   alien:['robot','drone','shuttle'], orbit:['robot','drone','shuttle'],
 };
 
-export const landActors = new Set(['walker','woman','roman','roman-woman','handcart','carriage','cart','rover','train']);
-export const waterActors = new Set(['sail','galleon','longboat','cargo','breaker','fish','wreck','buoy','coral','shell','lily','iceberg','tug']);
+export const landActors = new Set(['walker','woman','roman','roman-woman','handcart','carriage','cart','rover','train','sheep','cow','penguin','seal','polar-bear','camel-rider','chariot']);
+const animals = new Set(['sheep','cow','penguin','seal','polar-bear','aphid']);
+export const waterActors = new Set(['sail','galleon','longboat','cargo','breaker','fish','wreck','buoy','coral','shell','lily','iceberg','tug','felucca']);
 
 const extras: Record<Exclude<Landscape['id'], 'harbor'>, readonly string[][]> = {
   alps:[['stone','seed','sack'],['fir','barrel','planter'],['fir','cabin']],
@@ -177,6 +232,8 @@ export function planWorld(world: Landscape): WorldPlan {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 4294967296;
   };
+  const theme = themes[id] ?? fallbackTheme;
+  const pick = <T,>(list: readonly T[], i: number) => list[((i % list.length) + list.length) % list.length];
   const scenery: Piece[] = [];
   const greenPlots: Piece[] = [];
   const land: Piece[] = [];
@@ -286,15 +343,14 @@ export function planWorld(world: Landscape): WorldPlan {
     if (!local) throw new Error(`Missing land palette for ${world.name}`);
     return [local];
   };
-  const add = (x: number, z: number, tier: number, yaw = 0, name?: string, patrol?: Patrol, landmark = false, sway = false) => {
+  const add = (x: number, z: number, tier: number, yaw = 0, name?: string, patrol?: Patrol, landmark = false, sway = false, scale = 0) => {
     if (Math.abs(x) > 99 || Math.abs(z) > 99) return false;
     if (!name) {
       const options = alternatives(tier,x,z);
       name = options[(Math.round(Math.abs(x * 13 + z * 17))) % options.length];
     }
-    const size = footprintByModel.get(name);
-    if (size === undefined) throw new Error(`Missing footprint for ${name}`);
-    const radius = landmark ? 12.35 : size;
+    const size = footprintByModel.get(name) ?? tierFootprint[tier - 1];
+    const radius = landmark ? 12.35 : scale || size;
     if (name !== 'tower' && walls.some(wall => covers(wall,x,z,radius / mapScale))) return false;
     x *= mapScale;
     z *= mapScale;
@@ -302,7 +358,7 @@ export function planWorld(world: Landscape): WorldPlan {
       if ((x - other.x) ** 2 + (z - other.z) ** 2 < (radius + other.radius + .35) ** 2) return false;
     }
     if (patrol) patrol = { ...patrol, x:patrol.x * mapScale, z:patrol.z * mapScale,
-      rx:patrol.rx * mapScale, rz:patrol.rz * mapScale };
+      rx:patrol.rx * mapScale, rz:patrol.rz * mapScale, path:patrol.path?.map(v => v * mapScale) };
     const variations = name === 'fish' ? fishColors : world.id === 'toys' ? toyColors : undefined;
     const accent = variations ? variations[Math.abs(Math.round(x * 4 + z)) % variations.length] : world.accent;
     let pieces = model(look(name, tier), accent, world.tint);
@@ -370,7 +426,8 @@ export function planWorld(world: Landscape): WorldPlan {
         const dx = col * 2.4, dz = row * 3;
         const px = x + dx * cos + dz * sin, pz = z - dx * sin + dz * cos;
         if (isGarden) add(px,pz,1,yaw,world.id === 'reef' ? 'kelp' : 'crop');
-        else if (Math.abs(col) < 3) add(px,pz,row % 2 === 0 ? 2 : 1,yaw);
+        // Storage yards: goods stacked in straight aisles, one kind per aisle.
+        else if (Math.abs(col) < 3) add(px,pz,row % 2 === 0 ? 2 : 1,yaw,row % 2 === 0 ? undefined : pick(theme.cargo ?? theme.litter,row + 2));
       }
     }
   }
@@ -397,32 +454,63 @@ export function planWorld(world: Landscape): WorldPlan {
   }
   for (let i = 1; i <= 8; i++) add(-i * 1.55, startZ + i * .815, 1, i * .38);
   const actors = trafficByWorld[id];
-  const addPatrol = (x: number, z: number, i: number) => {
+  const routeSamples = trails.flatMap(trail => Array.from({length:160}, (_, i) => ({ trail, f:i / 159 * .999, ...sample(trail, i / 159 * .999) })));
+  /** Moving actors follow a road for a stretch, or amble between a few nearby spots; never in circles. */
+  const addPatrol = (x: number, z: number, i: number, options: { name?: string; path?: number[]; wander?: number } = {}) => {
     const wet = !onLand(x,z);
-    const eligible = actors.filter(name => wet ? !landActors.has(name) : !waterActors.has(name));
+    const eligible = options.name ? [options.name] : actors.filter(name => wet ? !landActors.has(name) : !waterActors.has(name));
     if (!eligible.length) return false;
     const name = eligible[i % eligible.length];
-    const stride = ['walker','woman','roman','roman-woman','robot','ant','beetle','toy'].includes(name);
-    const phase = (i % 4) * Math.PI / 2;
-    const route = { x, z, phase, stride, rx:stride ? 3.1 : 6.2, rz:stride ? 1.6 : 3.3, speed:stride ? .65 : .83,
-      hover:name === 'shuttle' ? 1.1 : name === 'drone' ? .65 : 0 };
-    if (landActors.has(name) || waterActors.has(name)) {
-      const clearance = stride ? 1.05 : 2.03;
-      const staysOnSurface = () => Array.from({length:40}, (_, step) => step * Math.PI / 20).every(t => {
-        const px = x + route.rx * Math.sin(t), pz = z + route.rz * Math.cos(t);
-        if (landActors.has(name)) {
-          return onLand(px,pz,clearance) && !walls.some(wall => covers(wall,px,pz,clearance));
-        }
-        return !onLand(px,pz,-clearance);
-      });
-      for (let attempt = 0; attempt < 4 && !staysOnSurface(); attempt++) {
-        route.rx *= .65;
-        route.rz *= .65;
+    const animal = animals.has(name);
+    const stride = animal || ['walker','woman','roman','roman-woman','robot','ant','beetle','toy','camel-rider'].includes(name);
+    const vehicle = ['handcart','carriage','cart','rover','train','chariot','sled'].includes(name);
+    const flying = name === 'shuttle' || name === 'drone';
+    const clearance = stride ? 1.05 : 2.03;
+    const fitsSurface = (path: number[]) => {
+      if (!landActors.has(name) && !waterActors.has(name)) return true;
+      for (let k = 2; k < path.length; k += 2) for (let f = 0; f <= 1; f += .1) {
+        const px = path[k - 2] + (path[k] - path[k - 2]) * f, pz = path[k - 1] + (path[k + 1] - path[k - 1]) * f;
+        if (landActors.has(name) ? !onLand(px,pz,clearance) || walls.some(wall => covers(wall,px,pz,clearance)) : onLand(px,pz,-clearance)) return false;
       }
-      if (!staysOnSurface()) return false;
+      return true;
+    };
+    const candidates: number[][] = [];
+    if (options.path) candidates.push(options.path);
+    if (options.wander || !options.path) {
+      const radius = options.wander ?? (stride ? 4 : 7);
+      const spots = [x, z];
+      for (let k = 0; k < 3; k++) {
+        const angle = random() * Math.PI * 2;
+        spots.push(x + Math.cos(angle) * radius * (.5 + random() * .5), z + Math.sin(angle) * radius * (.5 + random() * .5));
+      }
+      if (!options.wander) {
+        // Prefer the nearest road: walk along it with a lane offset.
+        let best = routeSamples[0], distance = Infinity;
+        for (const s of routeSamples) {
+          const d = Math.hypot(s.x - x, s.z - z);
+          if (d < distance) { distance = d; best = s; }
+        }
+        if (distance < layout.width / 2 + 8) {
+          const length = (stride ? 16 : 30) / Math.max(1, Math.hypot(...best.trail.slice(1).map((p, k) => Math.hypot(p[0] - best.trail[k][0], p[1] - best.trail[k][1]))));
+          const lane = (i % 2 ? 1 : -1) * (stride ? layout.width / 2 - .8 : Math.min(1.6, layout.width / 4));
+          const road: number[] = [];
+          for (let k = 0; k <= 6; k++) {
+            const f = Math.min(.999, Math.max(0, best.f - length / 2 + length * k / 6));
+            const p = sample(best.trail, f);
+            road.push(p.x + p.dz * lane, p.z - p.dx * lane);
+          }
+          candidates.push(road);
+        }
+      }
+      candidates.push(spots, spots.slice(0, 4));
     }
-    const angle = Math.atan2(route.rz * Math.sin(phase), route.rx * Math.cos(phase));
-    return add(x + route.rx * Math.sin(phase), z + route.rz * Math.cos(phase), stride ? 2 : 3, angle, name, route);
+    const path = candidates.find(fitsSurface);
+    if (!path) return false;
+    const route: Patrol = { x:path[0], z:path[1], rx:0, rz:0, path, phase:(i % 5) * 1.3, stride,
+      speed:animal ? .55 : stride ? 1.35 : vehicle ? 2.4 : flying ? 3.2 : 2.1, pause:animal ? 3.2 : stride ? 1.6 : .8,
+      hover:name === 'shuttle' ? 1.1 : name === 'drone' ? .65 : 0 };
+    const angle = Math.atan2(-(path[3] - path[1]), path[2] - path[0]);
+    return add(path[0], path[1], stride ? 2 : 3, angle, name, route);
   };
   for (const [i, [x,z]] of ([[4,4],[12,8],[17,17],[4,23],[-5,27],[-16,5],[18,-3],[-19,14]] as Point[]).entries()) addPatrol(x,z,i);
   for (const [i,[x,z]] of ([[1,19],[10,23],[-9,9],[15,0],[-16,26],[22,10]] as Point[]).entries()) addPatrol(x,z,i);
@@ -431,98 +519,181 @@ export function planWorld(world: Landscape): WorldPlan {
     if (waterActors.has(startModel) === onLand(x,z)) continue;
     if (add(x,z,4,yaw,startModel)) break;
   }
-  // Landscaped quarters between the routes: villages, fields, parks and a castle where it fits the world.
-  const trailPoints = trails.flatMap(trail => Array.from({length:60}, (_, i) => sample(trail, i / 59 * .999)));
-  const zoneCenters: Point[] = [];
-  for (let gx = -75; gx <= 75; gx += 25) for (let gz = -75; gz <= 75; gz += 25) {
-    const x = gx + (random() - .5) * 8, z = gz + (random() - .5) * 8;
-    if (Math.hypot(x, z - startZ) < 22) continue;
-    if (trailPoints.some(p => Math.hypot(p.x - x, p.z - z) < layout.width / 2 + 11)) continue;
-    if (districts[id].some(([, dx, dz]) => Math.hypot(dx - x, dz - z) < 24)) continue;
-    if (walls.some(wall => covers(wall, x, z, 12))) continue;
-    // On water maps a quarter gets its own island, but only in open water.
-    if (waterMap && [...occupied.near(x * mapScale, z * mapScale, 16)].some(o =>
-      Math.hypot(o.x - x * mapScale, o.z - z * mapScale) < 16 * mapScale + o.radius)) continue;
-    zoneCenters.push([x, z]);
-  }
-  const tree = parkTrees[id];
-  const sciFi = world.group === 'Science-Fiction';
-  const polar = id === 'arctic' || id === 'icebreaker';
-  const kinds = polar ? ['village', 'village', 'village'] : waterMap ? ['village', 'park', 'village', 'park', 'village'] :
-    (castles.has(id) ? ['castle'] : []).concat(['village', 'fields', 'park', 'village', 'park', 'fields', 'village', 'park']);
-  const fenceColor = world.group === 'Miniatur' ? world.accent : sciFi ? 0x8fb6c4 : 0xc59a62;
-  const fence = (x: number, z: number, w: number, d: number, yaw: number) => {
-    const cos = Math.cos(yaw), sin = Math.sin(yaw);
-    for (const side of [-1, 1]) {
-      scenery.push(piece(fenceColor, x + sin * side * d / 2, .3, z + cos * side * d / 2, w, .1, .1, 'box', yaw));
-      scenery.push(piece(fenceColor, x + cos * side * w / 2, .3, z - sin * side * w / 2, .1, .1, d, 'box', yaw));
-    }
-  };
+  // ---------- Quarters: every free block of the map gets an orderly, themed purpose ----------
+  const trailPoints = trails.flatMap(trail => Array.from({length:80}, (_, i) => sample(trail, i / 79 * .999)));
+  const nearTrail = (x: number, z: number, margin: number) => trailPoints.some(p => Math.hypot(p.x - x, p.z - z) < layout.width / 2 + margin);
   const local = (x: number, z: number, yaw: number, dx: number, dz: number): Point =>
     [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
-  for (const [index, [x, z]] of zoneCenters.slice(0, kinds.length).entries()) {
-    const kind = kinds[index];
-    const yaw = (random() - .5) * .8;
-    // On water maps each quarter gets its own island.
-    if (waterMap) addSurface(piece(world.detail, x, .058, z, 33, .04, 33, 'pole', yaw), land);
-    if (kind === 'fields') {
-      // Farmland strips with crop rows; science worlds grow solar panels instead.
-      const tints = sciFi ? [0x3c4a5e, 0x485870] : [0x8a6a3c, 0xb59a4a, 0x6f8f3f, 0xa07a46];
-      const crops = sciFi ? ['solar'] : world.group === 'Miniatur' ? ['seed', 'drop'] : ['crop', 'crop', 'fruit'];
+  const sciFi = world.group === 'Science-Fiction';
+  const tiny = world.group === 'Miniatur';
+  const lawn = theme.lawn ?? (sciFi ? 0x2c6f68 : tiny ? 0x5fb34f : 0x5cae4a);
+  // A row of collectible fence pieces from one corner to the next.
+  const fenceLine = (x0: number, z0: number, x1: number, z1: number, name = theme.fence, gap = -1) => {
+    const length = Math.hypot(x1 - x0, z1 - z0), count = Math.max(1, Math.round(length / 1.9));
+    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let i = 0; i < count; i++) {
+      if (i === gap) continue;
+      const f = (i + .5) / count;
+      add(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, name === 'wall' ? 3 : name === 'hedge' ? 2 : 1, yaw, name);
+    }
+  };
+  const fenceBox = (x: number, z: number, w: number, d: number, yaw: number, name = theme.fence) => {
+    const c = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([dx, dz]) => local(x, z, yaw, dx, dz));
+    for (let i = 0; i < 4; i++) fenceLine(c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1], name, i === 0 ? Math.round(w / 3.8) : -1);
+  };
+  // Fence every district so a garden plot or a yard reads as one place.
+  if (world.id !== 'reef') for (const [kind,x,z,yaw] of districts[id]) {
+    const pad = waterMap && !onLand(x,z);
+    if (!pad) fenceBox(x,z,19,17,yaw,kind === 'green' ? theme.fence : sciFi || theme.cargo ? 'fence-metal' : theme.fence);
+  }
+  const quarterSites: Point[] = [];
+  for (let gx = -84; gx <= 84; gx += 24) for (let gz = -84; gz <= 84; gz += 24) {
+    const x = gx + (random() - .5) * 4, z = gz + (random() - .5) * 4;
+    if (Math.hypot(x, z - startZ) < 20) continue;
+    if (nearTrail(x, z, 9)) continue;
+    if (districts[id].some(([, dx, dz]) => Math.hypot(dx - x, dz - z) < 21)) continue;
+    if (walls.some(wall => covers(wall, x, z, 11))) continue;
+    if ([...occupied.near(x * mapScale, z * mapScale, 18)].some(o => o.tier >= 5 &&
+      Math.hypot(o.x - x * mapScale, o.z - z * mapScale) < 9 * mapScale + o.radius)) continue;
+    if (waterMap && id !== 'reef' && [...occupied.near(x * mapScale, z * mapScale, 16)].some(o =>
+      Math.hypot(o.x - x * mapScale, o.z - z * mapScale) < 13 * mapScale + o.radius)) continue;
+    quarterSites.push([x, z]);
+  }
+  // Shuffle deterministically so the kinds spread over the map.
+  for (let i = quarterSites.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [quarterSites[i], quarterSites[j]] = [quarterSites[j], quarterSites[i]];
+  }
+  const sites = waterMap && id !== 'reef' ? quarterSites.slice(0, 7) : quarterSites;
+  for (const [index, [x, z]] of sites.entries()) {
+    const kind = pick(theme.quarters, index);
+    const yaw = pick([0, Math.PI / 2, 0, -Math.PI / 2], index) + (random() - .5) * .16;
+    if (waterMap && id !== 'reef') addSurface(piece(world.detail, x, .058, z, 26, .04, 26, 'pole', yaw), land);
+    if (kind === 'forest') {
+      // A dense wood: trees on a loose grid, undergrowth in between, a clearing with a surprise.
+      scenery.push({ ...piece(shade(lawn, .82), x, .062, z, 21, .02, 21, 'pole', yaw), surface:'soil' });
+      const spots: Point[] = [];
+      for (let gx = -9.25; gx <= 9.25; gx += 3.7) for (let gz = -9.25; gz <= 9.25; gz += 3.7) {
+        if (Math.hypot(gx, gz) > 10.6 || Math.hypot(gx, gz) < 2.5) continue;
+        const [tx, tz] = local(x, z, yaw, gx + (random() - .5) * .8, gz + (random() - .5) * .8);
+        const name = pick(theme.trees, Math.round(gx * 3 + gz * 7));
+        add(tx, tz, 3, random() * 6.28, name, undefined, false, true, Math.min(1.4, footprintByModel.get(name) ?? 1.05) * (.95 + random() * .3));
+        spots.push(local(x, z, yaw, gx + 1.85, gz + 1.85));
+      }
+      for (const [ux, uz] of spots) add(ux, uz, 1, random() * 6.28, pick(theme.litter, Math.round(ux + uz)));
+      add(x, z, 2, yaw, pick(theme.animals ?? theme.litter, index));
+    } else if (kind === 'village') {
+      // A lane with houses on both sides, front gardens behind fences and lamps along the lane.
+      const [lx0, lz0] = local(x, z, yaw, -11, 0), [lx1, lz1] = local(x, z, yaw, 11, 0);
+      scenery.push(strip(world.detail, [lx0, lz0], [lx1, lz1], 3.2, .066));
+      for (const side of [-1, 1]) for (const along of [-7, 0, 7]) {
+        const [hx, hz] = local(x, z, yaw, along, side * 6.2);
+        add(hx, hz, 4, yaw + (side < 0 ? 0 : Math.PI) + Math.PI / 2, theme.house);
+        const [f0x, f0z] = local(x, z, yaw, along - 2.6, side * 2.6), [f1x, f1z] = local(x, z, yaw, along + 2.6, side * 2.6);
+        fenceLine(f0x, f0z, f1x, f1z, theme.fence, 1);
+        const [gx, gz] = local(x, z, yaw, along + 1.6, side * 3.6);
+        add(gx, gz, 1, yaw, pick(theme.litter, along + side));
+        const [lx, lz] = local(x, z, yaw, along + 3.5, side * 2.1);
+        add(lx, lz, 1, yaw, sciFi || tiny ? pick(theme.verge, 0) : 'lamppost');
+      }
+      addPatrol(lx0 + (lx1 - lx0) * .15, lz0 + (lz1 - lz0) * .15, index, { path:[lx0, lz0, lx1, lz1] });
+      addPatrol(lx0 + (lx1 - lx0) * .8, lz0 + (lz1 - lz0) * .8, index + 1, { path:[lx1, lz1, lx0, lz0] });
+    } else if (kind === 'farm') {
+      // Fields in strips with crop rows, a fence round them and a barn at the gate.
+      const tints = sciFi ? [0x3c4a5e, 0x485870] : [0x8a6a3c, 0xc4a04a, 0x6f8f3f, 0xa07a46];
+      const crops = theme.crops ?? (tiny ? ['seed', 'drop'] : ['crop', 'crop', 'fruit']);
       for (let row = 0; row < 4; row++) {
-        const [px, pz] = local(x, z, yaw, 0, (row - 1.5) * 4.2);
-        scenery.push(piece(tints[row % tints.length], px, .07, pz, 19, .03, 3.6, 'box', yaw));
+        const [px, pz] = local(x, z, yaw, -2, (row - 1.5) * 3.8);
+        scenery.push(piece(tints[row % tints.length], px, .07, pz, 15, .03, 3.3, 'box', yaw));
         for (let col = -3; col <= 3; col++) {
-          const [cx, cz] = local(px, pz, yaw, col * 2.6, 0);
-          add(cx, cz, crops[row % crops.length] === 'solar' ? 2 : 1, yaw, crops[(row + col) % crops.length]);
+          const [cx, cz] = local(px, pz, yaw, col * 2.1, 0);
+          add(cx, cz, crops[0] === 'solar' ? 2 : 1, yaw, pick(crops, row));
         }
       }
-      fence(x, z, 21, 18, yaw);
-      const [bx, bz] = local(x, z, yaw, 13.5, 0);
-      if (!sciFi && world.group !== 'Miniatur') add(bx, bz, 4, yaw, 'cabin');
-    } else if (kind === 'village') {
-      // A small square framed by houses with front gardens.
-      scenery.push(piece(world.detail, x, .068, z, 9, .03, 9, 'box', yaw));
-      add(x, z, 2, yaw, sciFi || polar ? 'beacon' : world.group === 'Miniatur' ? 'drop' : 'urn');
-      for (const [dx, dz, face] of [[-9, -9, 0], [0, -11, 0], [9, -9, 0], [-9, 9, Math.PI], [0, 11, Math.PI], [9, 9, Math.PI]] as const) {
-        const [hx, hz] = local(x, z, yaw, dx, dz);
-        if (!add(hx, hz, 4, yaw + face, villageHouses[id] ?? world.models[3])) continue;
-        const [gx, gz] = local(x, z, yaw, dx + 3.6, dz * .62);
-        scenery.push(piece(sciFi ? 0x2f8f7a : 0x4f9a3e, gx, .072, gz, 2.6, .03, 2.6, 'box', yaw));
-        add(gx, gz, 1, yaw, sciFi ? 'battery' : polar ? 'supply' : world.group === 'Miniatur' ? 'seed' : 'planter');
+      fenceBox(x - 2, z, 17, 16.5, yaw);
+      const [bx, bz] = local(x, z, yaw, 9, -4);
+      add(bx, bz, 5, yaw - Math.PI / 2, theme.barn ?? theme.house, undefined, false, false, theme.barn ? 0 : 0);
+      const [hx, hz] = local(x, z, yaw, 9, 4);
+      if (!sciFi && !tiny) add(hx, hz, 2, yaw, 'haystack');
+    } else if (kind === 'pasture') {
+      // Fenced meadow with grazing animals that amble between favourite spots.
+      scenery.push({ ...piece(lawn, x, .064, z, 18, .02, 18, 'box', yaw), surface:'soil' });
+      fenceBox(x, z, 18, 18, yaw);
+      for (let i = 0; i < 6; i++) {
+        const [ax, az] = local(x, z, yaw, -5 + (i % 3) * 5, i < 3 ? -3.5 : 3.5);
+        addPatrol(ax, az, index + i, { name:pick(theme.animals ?? ['sheep'], i), wander:3.2 });
       }
-      for (let i = 0; i < 3; i++) addPatrol(x + (i - 1) * 3, z + (i % 2) * 2, index + i);
+      add(x, z, 2, yaw, theme.trough ?? 'well');
+      const [tx, tz] = local(x, z, yaw, 6.5, 6.5);
+      add(tx, tz, 3, 0, pick(theme.trees, index), undefined, false, true);
     } else if (kind === 'park') {
-      // Round lawn with a pond, a ring of trees and strollers.
-      scenery.push({ ...piece(sciFi ? 0x2c6f68 : 0x55ad47, x, .066, z, 22, .03, 22, 'pole'), surface:'soil' });
+      // Lawn, pond, benches, flowers and a ring of trees with people strolling.
+      scenery.push({ ...piece(lawn, x, .066, z, 22, .03, 22, 'pole'), surface:'soil' });
       scenery.push({ ...piece(sciFi ? 0x4fd6e0 : 0x3d9fc4, x, .085, z, 7, .03, 5.4, 'pole', yaw), surface:'water' });
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2 + yaw;
         add(x + Math.cos(angle) * 2.2, z + Math.sin(angle) * 1.6, 1, angle, sciFi ? 'beacon' : 'lily');
+        add(x + Math.cos(angle + .4) * 5.2, z + Math.sin(angle + .4) * 5.2, 2, -angle, 'bench');
+        add(x + Math.cos(angle - .35) * 5.4, z + Math.sin(angle - .35) * 5.4, 1, 0, 'lamppost');
       }
-      for (let i = 0; i < 9; i++) {
-        const angle = i * Math.PI * 2 / 9 + yaw;
-        add(x + Math.cos(angle) * 8.2, z + Math.sin(angle) * 8.2, 3, angle, tree, undefined, false, true);
+      for (let i = 0; i < 10; i++) {
+        const angle = i * Math.PI * 2 / 10 + yaw;
+        add(x + Math.cos(angle) * 8.6, z + Math.sin(angle) * 8.6, 3, angle, pick(theme.trees, i), undefined, false, true);
+        add(x + Math.cos(angle + .3) * 7, z + Math.sin(angle + .3) * 7, 1, angle, tiny ? 'seed' : 'bush');
       }
-      for (let i = 0; i < 2; i++) addPatrol(x + (i ? 4.6 : -4.6), z, index + i);
-    } else {
-      // Castle: four towers, a keep and a market in the bailey.
-      for (const [dx, dz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
+      const ring: number[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const angle = i * Math.PI * 2 / 12;
+        ring.push(x + Math.cos(angle) * 6.6, z + Math.sin(angle) * 6.6);
+      }
+      addPatrol(ring[0], ring[1], index, { path:ring.slice(0, 14) });
+      addPatrol(ring[12], ring[13], index + 1, { path:ring.slice(12) });
+    } else if (kind === 'castle') {
+      // Curtain walls with a gate, corner towers and a keep in the bailey.
+      fenceBox(x, z, 18, 18, yaw, 'wall');
+      scenery.push(piece(0xa7a49b, x, .068, z, 18, .03, 18, 'box', yaw));
+      for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) {
         const [tx, tz] = local(x, z, yaw, dx, dz);
         add(tx, tz, 5, yaw, 'tower');
       }
-      scenery.push(piece(0x9b9c97, x, .07, z, 18, .03, 18, 'box', yaw));
-      for (const side of [-1, 1]) {
-        const [wx, wz] = local(x, z, yaw, 0, side * 8);
-        scenery.push(piece(0x8e8a80, wx, .7, wz, 13, 1.4, 1, 'box', yaw));
-        const [vx, vz] = local(x, z, yaw, side * 8, 0);
-        scenery.push(piece(0x8e8a80, vx, .7, vz, 1, 1.4, 13, 'box', yaw));
+      const [kx, kz] = local(x, z, yaw, 0, 2);
+      add(kx, kz, 6, yaw, 'keep', undefined, false, false, 4.2);
+      for (const dx of [-5, -3, 3, 5]) {
+        const [sx, sz] = local(x, z, yaw, dx, -5);
+        add(sx, sz, 1, yaw, 'barrel');
       }
-      const [kx, kz] = local(x, z, yaw, 0, -2);
-      add(kx, kz, 5, yaw, 'keep');
-      for (const dx of [-3, 3]) {
-        const [sx, sz] = local(x, z, yaw, dx, 3.5);
-        add(sx, sz, 2, yaw, 'barrel');
+      addPatrol(...local(x, z, yaw, -4, -6), index, { wander:3 });
+    } else if (kind === 'plaza') {
+      // A paved square: fountain in the middle, stalls in two rows, lanterns and shoppers.
+      scenery.push(piece(shade(world.detail, 1.15), x, .066, z, 20, .03, 20, 'box', yaw));
+      add(x, z, 3, yaw, theme.plazaCenter ?? 'well');
+      for (const side of [-1, 1]) for (const along of [-6, -2, 2, 6]) {
+        const [sx, sz] = local(x, z, yaw, along, side * 6.5);
+        add(sx, sz, 3, yaw + (side < 0 ? 0 : Math.PI), theme.stall ?? 'stall');
+        const [cx, cz] = local(x, z, yaw, along, side * 4.4);
+        add(cx, cz, 1, yaw, pick(theme.litter, along));
+      }
+      for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) add(...local(x, z, yaw, dx, dz), 1, 0, 'lamppost');
+      addPatrol(...local(x, z, yaw, -7, 0), index, { path:[...local(x, z, yaw, -8, 0), ...local(x, z, yaw, 8, 0)] });
+      addPatrol(...local(x, z, yaw, 0, -2), index + 1, { wander:4 });
+    } else if (kind === 'yard') {
+      // Goods stacked in tidy rows behind a fence, ready for loading.
+      scenery.push(piece(0x8d8f8c, x, .066, z, 19, .03, 19, 'box', yaw));
+      const cargo = theme.cargo ?? theme.litter;
+      for (let row = -2; row <= 2; row++) for (let col = -3; col <= 3; col++) {
+        if (row === 0) continue;
+        const [cx, cz] = local(x, z, yaw, col * 2.2, row * 3);
+        add(cx, cz, row % 2 ? 1 : 2, yaw, pick(cargo, row + 2));
+      }
+      fenceBox(x, z, 19, 19, yaw, 'fence-metal');
+      addPatrol(...local(x, z, yaw, -7, 0), index, { path:[...local(x, z, yaw, -7.5, 0), ...local(x, z, yaw, 7.5, 0)] });
+    } else {
+      // A big set piece that can only be swallowed late, framed by decoration.
+      const giant = pick(theme.giants.length ? theme.giants : [theme.house], index);
+      add(x, z, 6, yaw, giant, undefined, false, false, giant === 'balloon' ? 3.2 : 5);
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 6;
+        add(x + Math.cos(angle) * 9, z + Math.sin(angle) * 9, i % 3 ? 1 : 2, angle, i % 3 ? pick(theme.litter, i) : pick(theme.verge, i));
       }
     }
   }
@@ -545,18 +716,21 @@ export function planWorld(world: Landscape): WorldPlan {
   for (const [index,[x,z]] of ([[3.4,8.2],[8.5,15.8],[-7,7],[-6,19],[2.3,24],[-10,14],[12,5],[-11,3]] as Point[]).entries()) {
     placeSupplies(x,z,index % 2 ? 1 : 0,index % 2 ? 0 : 1,index % 3 === 0 ? 2 : 1);
   }
-  for (const trail of trails) {
-    for (let i = 0; i < 21; i++) {
-      const {x,z,dx,dz} = sample(trail, (i + .45) / 21);
-      const side = i % 2 === 0 ? 1 : -1;
-      const tier = [2,1,3,2,4,1,5][i % 7];
-      const offset = side * (layout.width / 2 + 2.1 + random() * 3.4);
-      add(x + dz * offset, z - dx * offset, tier, Math.atan2(-dz, dx));
+  // Roadsides are lined in a steady rhythm, like a street: trees, lamps or fences in rows.
+  for (const [route, trail] of trails.entries()) {
+    for (let i = 0; i < 34; i++) {
+      const {x,z,dx,dz} = sample(trail, (i + .5) / 34);
+      const yaw = Math.atan2(-dz, dx);
+      for (const side of [-1, 1]) {
+        const offset = side * (layout.width / 2 + 1.6);
+        const name = pick(theme.verge, i + (side > 0 ? 0 : 1) + route);
+        const tier = name === 'fence' || name === 'fence-metal' || name === 'fence-stone' || name === 'lamppost' ? 1 : 2;
+        add(x + dz * offset, z - dx * offset, tier, yaw, name, undefined, false, theme.trees.includes(name) || name === 'oak');
+      }
       if (i % 5 === 2 && ['forum','alleys','neon','quays','canals','ring'].includes(world.layout)) {
         const setback = waterMap ? layout.width / 2 - 4 : layout.width / 2 + 8;
-        const dxRow = dz * setback, dzRow = -dx * setback;
         for (const rowSide of [-1,1]) {
-          const px = x + rowSide * dxRow, pz = z + rowSide * dzRow;
+          const px = x + rowSide * dz * setback, pz = z - rowSide * dx * setback;
           if (onLand(px,pz,4)) {
             const building = world.layout === 'neon' ? 'neon' : world.layout === 'ring' ? 'module' :
               world.layout === 'canals' ? 'palazzo' : 'awning';
@@ -564,26 +738,36 @@ export function planWorld(world: Landscape): WorldPlan {
           }
         }
       }
-      if (i % 3 === 0) add(x - dz * offset, z + dx * offset, 1, random() * 6.28);
-      if (i % 2 === 1) addPatrol(x - dz * 3, z + dx * 3, i + Math.floor(i / 3));
-      if (i % 2 === 0) {
-        const verge = layout.width * .5 + 4.5;
-        placeSupplies(x + dz * verge * side + dx * 3, z - dx * verge * side + dz * 3,
-          dx, dz, i % 4 === 0 ? 2 : 1);
+      if (i % 3 === 1) addPatrol(x, z, i + route * 7);
+      if (i % 4 === 0) {
+        const verge = layout.width * .5 + 5;
+        const side = i % 8 === 0 ? 1 : -1;
+        placeSupplies(x + dz * verge * side, z - dx * verge * side, dx, dz, i % 8 === 0 ? 2 : 1);
       }
     }
   }
   // Enforce a supply of each tier even if the trails cross or run close to the boundary.
-  const minimum = [1280, 425, 108, 42, 20, 5];
+  // Houses and big pieces come from the quarters; only small things are topped up.
+  const minimum = [1340, 440, 108, 0, 0, 5];
+  const anchors = objects.filter(object => !object.patrol && object.tier >= 2);
   for (let tier = 6; tier >= 1; tier--) {
     let count = objects.filter(object => object.tier === tier).length;
-    for (let attempt = 0; count < minimum[tier - 1] && attempt < 18000; attempt++) {
-      const trail = trails[attempt % trails.length];
-      const along = sample(trail,.03 + random() * .94);
-      const offset = (random() < .5 ? -1 : 1) * (layout.width / 2 + 3 + Math.floor(random() * 11) * 3.7 + random() * 1.7);
-      const x = attempt < 3500 ? along.x + along.dz * offset : (random() * 2 - 1) * 96;
-      const z = attempt < 3500 ? along.z - along.dx * offset : (random() * 2 - 1) * 96;
-      if (Math.hypot(x, z - startZ) > 11 && add(x, z, tier, random() * 6.28)) count++;
+    const gap = [1.05, 1.7, 2.6, 3.4, 4.4, 6][tier - 1];
+    for (let attempt = 0; count < minimum[tier - 1] && attempt < 9000; attempt++) {
+      // Leftovers are laid out as tidy little rows beside something they belong to
+      // (crates along a house wall, pebbles along a tree line), never poured out at random.
+      const late = attempt > 6000 || !anchors.length;
+      const anchor = anchors[Math.floor(random() * anchors.length)];
+      const yaw = late ? Math.round(random() * 4) * Math.PI / 2 : anchor.yaw;
+      const side = random() < .5 ? -1 : 1;
+      const reach = late ? 0 : anchor.radius / mapScale + gap * .8 + Math.floor(random() * 2) * gap;
+      const cx = late ? (random() * 2 - 1) * 92 : anchor.x / mapScale, cz = late ? (random() * 2 - 1) * 92 : anchor.z / mapScale;
+      const name = tier === 1 ? pick(theme.litter, attempt) : undefined;
+      const length = 3 + Math.floor(random() * 3);
+      for (let k = 0; k < length && count < minimum[tier - 1]; k++) {
+        const [x, z] = local(cx, cz, yaw, (k - (length - 1) / 2) * gap, side * reach);
+        if (Math.hypot(x, z - startZ) > 11 && add(x, z, tier, yaw, name)) count++;
+      }
     }
     if (count < minimum[tier - 1]) throw new Error(`Insufficient space in ${world.name} for tier ${tier}`);
   }

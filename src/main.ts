@@ -194,8 +194,11 @@ function init(view: View) {
       const t = Math.min(1, entry.age / entry.duration);
       const progress = prop.building ? MathUtils.smoothstep(t,.27,1) : t;
       const pull = 1 - (1 - progress) ** 2;
-      const x = MathUtils.lerp(entry.x, player.x, pull);
-      const z = MathUtils.lerp(entry.z, player.y, pull);
+      // Objects swirl around the centre while they are pulled in.
+      const turn = progress * progress * (prop.building ? .9 : 2.4);
+      const ox = (entry.x - player.x) * (1 - pull), oz = (entry.z - player.y) * (1 - pull);
+      const x = player.x + ox * Math.cos(turn) - oz * Math.sin(turn);
+      const z = player.y + ox * Math.sin(turn) + oz * Math.cos(turn);
       const y = prop.y + Math.sin(progress * Math.PI) * (prop.building ? 0 : .36)
         - (prop.footprint * .58 + .35) * progress ** 2;
       const collapse = prop.building ? MathUtils.smoothstep(t,.07,.59) : 0;

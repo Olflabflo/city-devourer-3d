@@ -63,7 +63,7 @@ test('the Viking waterfront uses longhouses on land and longboats on water', () 
 });
 
 test('polar land sites use expedition equipment and shelter', () => {
-  const allowed = new Set(['ice','stone','cabin','station','crate','barrel','supply','beacon','rover','walker','crop']);
+  const allowed = new Set(['ice','stone','cabin','station','crate','barrel','supply','beacon','rover','walker','crop','fence-metal','lamppost','lighthouse','igloo','snow-fir','penguin','seal','polar-bear','sled']);
   const plan = planWorld(landscapeById('arctic'));
   const land = plan.objects.filter(prop => plan.isLand(prop.x, prop.z));
   assert.ok(land.some(prop => prop.name === 'station'));
@@ -206,14 +206,20 @@ test('historical traffic fits its period and routes stay on the correct surface'
     }
     for (const prop of movers) {
       if (world.group === 'Geschichte') {
-        assert.ok(['walker','woman','roman','roman-woman','handcart','carriage','sail','longboat'].includes(prop.name));
+        assert.ok(['walker','woman','roman','roman-woman','handcart','carriage','sail','longboat','sheep','cow','chariot','camel-rider','felucca'].includes(prop.name));
       }
       if (!landActors.has(prop.name) && !waterActors.has(prop.name)) continue;
-      const {x,z,rx,rz} = prop.patrol!;
-      for (let step = 0; step < 96; step++) {
-        const angle = step * Math.PI / 48;
-        assert.equal(plan.isLand(x + rx * Math.sin(angle), z + rz * Math.cos(angle)),
-          landActors.has(prop.name), `${world.name}: ${prop.name} crosses an incompatible surface`);
+      const {x,z,rx,rz,path} = prop.patrol!;
+      const points: [number, number][] = [];
+      if (path) {
+        for (let k = 2; k < path.length; k += 2) for (let f = 0; f <= 1; f += .125) {
+          points.push([path[k - 2] + (path[k] - path[k - 2]) * f, path[k - 1] + (path[k + 1] - path[k - 1]) * f]);
+        }
+      } else {
+        for (let step = 0; step < 96; step++) points.push([x + rx * Math.sin(step * Math.PI / 48), z + rz * Math.cos(step * Math.PI / 48)]);
+      }
+      for (const [px, pz] of points) {
+        assert.equal(plan.isLand(px, pz), landActors.has(prop.name), `${world.name}: ${prop.name} crosses an incompatible surface`);
       }
     }
   }
